@@ -55,14 +55,16 @@ const BookmarkedQuestions = ({
       setProcessingId(id);
       setError(null);
       const nextBookmarked = !question.bookmarked;
-      await updateDSAQuestionStatus(id, { bookmarked: nextBookmarked });
+      const updatedQuestion = await updateDSAQuestionStatus(id, {
+        bookmarked: nextBookmarked,
+      });
 
       // If unbookmarked, remove from Bookmarked view
-      if (!nextBookmarked) {
+      if (!updatedQuestion.bookmarked) {
         setQuestions((prev) => prev.filter((q) => q.id !== id));
       } else {
         setQuestions((prev) =>
-          prev.map((q) => (q.id === id ? { ...q, bookmarked: true } : q))
+          prev.map((q) => (q.id === id ? updatedQuestion : q))
         );
       }
       if (onQuestionsChange) onQuestionsChange();
@@ -77,27 +79,26 @@ const BookmarkedQuestions = ({
     }
   };
 
-  const handleToggleComplete = async (id) => {
+  const handleStatusChange = async (id, nextStatus) => {
     const question = questions.find((q) => q.id === id);
-    if (!question) return;
+    if (!question || !nextStatus || question.status === nextStatus) return;
 
     try {
       setProcessingId(id);
       setError(null);
-      const nextCompleted = !question.completed;
-      await updateDSAQuestionStatus(id, { completed: nextCompleted });
+      const updatedQuestion = await updateDSAQuestionStatus(id, {
+        status: nextStatus,
+      });
 
       setQuestions((prev) =>
-        prev.map((q) =>
-          q.id === id ? { ...q, completed: nextCompleted } : q
-        )
+        prev.map((q) => (q.id === id ? updatedQuestion : q))
       );
       if (onQuestionsChange) onQuestionsChange();
     } catch (err) {
       setError(
         err.response?.data?.message ||
           err.message ||
-          "Failed to update completion status."
+          "Failed to update question status."
       );
     } finally {
       setProcessingId(null);
@@ -284,7 +285,7 @@ const BookmarkedQuestions = ({
                 ? "No bookmarked questions yet. Star any question to save it for revision! ⭐"
                 : "No bookmarked questions match your filter criteria."
             }
-            onToggleComplete={handleToggleComplete}
+            onStatusChange={handleStatusChange}
             onToggleBookmark={handleToggleBookmark}
             onEdit={handleOpenEdit}
             onDelete={handleDelete}

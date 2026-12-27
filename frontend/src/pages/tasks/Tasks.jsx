@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { getAllTasks, createTask, updateTask, deleteTask } from "../../api/api";
+import { TASK_STATUS } from "../../utils/statusHelpers";
 import TaskModal from "./TaskModal";
 import TaskSummaryCards from "./TaskSummaryCards";
 import TaskItem from "./TaskItem";
@@ -75,14 +76,17 @@ const Tasks = () => {
     setTasks((prevTasks) => [created, ...prevTasks]);
   };
 
-  const handleToggleTask = async (task) => {
+  const handleStatusChange = async (task, nextStatus) => {
+    if (!nextStatus || task.status === nextStatus) return;
+
     try {
       setProcessingId(task.id);
       setError(null);
-      const nextCompleted = !task.completed;
       const updatedData = {
-        ...task,
-        completed: nextCompleted,
+        title: task.title,
+        skill: task.skill,
+        dailyTask: Boolean(task.dailyTask),
+        status: nextStatus,
       };
       const updated = await updateTask(task.id, updatedData);
       setTasks((prevTasks) =>
@@ -92,7 +96,7 @@ const Tasks = () => {
       setError(
         err.response?.data?.message ||
           err.message ||
-          "Failed to update task completion"
+          "Failed to update task status"
       );
     } finally {
       setProcessingId(null);
@@ -118,12 +122,16 @@ const Tasks = () => {
 
   // 1. Active: incomplete tasks created today
   const activeTasks = useMemo(() => {
-    return tasks.filter((t) => !t.completed && isToday(t.createdAt));
+    return tasks.filter(
+      (t) => t.status !== TASK_STATUS.COMPLETED && isToday(t.createdAt)
+    );
   }, [tasks]);
 
   // 2. Completed Today: completed tasks with completedAt matching today
   const completedTodayTasks = useMemo(() => {
-    return tasks.filter((t) => t.completed && isToday(t.completedAt));
+    return tasks.filter(
+      (t) => t.status === TASK_STATUS.COMPLETED && isToday(t.completedAt)
+    );
   }, [tasks]);
 
   // 3. History: tasks from previous calendar days
@@ -157,7 +165,9 @@ const Tasks = () => {
   }, [tasks]);
 
   const dailyTasksCompleted = useMemo(() => {
-    return tasks.filter((t) => (t.dailyTask || t.isDaily) && t.completed).length;
+    return tasks.filter(
+      (t) => (t.dailyTask || t.isDaily) && t.status === TASK_STATUS.COMPLETED
+    ).length;
   }, [tasks]);
 
   return (
@@ -265,7 +275,7 @@ const Tasks = () => {
                   <TaskItem
                     key={task.id}
                     task={task}
-                    onToggle={handleToggleTask}
+                    onStatusChange={handleStatusChange}
                     onDelete={handleDeleteTask}
                     isProcessing={processingId === task.id}
                   />
@@ -283,7 +293,7 @@ const Tasks = () => {
                   <TaskItem
                     key={task.id}
                     task={task}
-                    onToggle={handleToggleTask}
+                    onStatusChange={handleStatusChange}
                     onDelete={handleDeleteTask}
                     isProcessing={processingId === task.id}
                   />
@@ -308,7 +318,7 @@ const Tasks = () => {
                         <TaskItem
                           key={task.id}
                           task={task}
-                          onToggle={handleToggleTask}
+                          onStatusChange={handleStatusChange}
                           onDelete={handleDeleteTask}
                           isProcessing={processingId === task.id}
                         />

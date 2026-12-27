@@ -1,9 +1,12 @@
 package com.devday.backend.models;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 
 import java.time.LocalDateTime;
 
@@ -22,21 +25,33 @@ public class Task {
 
     private String skill;
 
-    private boolean completed = false;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 30)
+    private TaskStatus status = TaskStatus.PENDING;
 
     private boolean dailyTask = false;
 
     private LocalDateTime completedAt;
+
+    @JsonIgnore
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
 
     @Column(updatable = false)
     private LocalDateTime createdAt;
 
     @PrePersist
     protected void onCreate() {
+        if (this.status == null) {
+            this.status = TaskStatus.PENDING;
+        }
         if (this.createdAt == null) {
             this.createdAt = LocalDateTime.now();
         }
-        if (this.completed && this.completedAt == null) {
+        if (this.status == TaskStatus.COMPLETED && this.completedAt == null) {
             this.completedAt = LocalDateTime.now();
         }
     }

@@ -1,10 +1,31 @@
 import customAxios from "./customAxios";
 
 const urls = {
+  auth_register: "/api/auth/register",
+  auth_login: "/api/auth/login",
   get_all_tasks: "/api/tasks",
   dsa_questions: "/api/dsa",
   activities: "/api/activities",
   brain_dumps: "/api/brain-dumps",
+};
+
+// Auth APIs
+export const registerUser = async (payload) => {
+  try {
+    const response = await customAxios.post(urls.auth_register, payload);
+    return response.data;
+  } catch (error) {
+    return Promise.reject(error);
+  }
+};
+
+export const loginUser = async (payload) => {
+  try {
+    const response = await customAxios.post(urls.auth_login, payload);
+    return response.data;
+  } catch (error) {
+    return Promise.reject(error);
+  }
 };
 
 // Task APIs

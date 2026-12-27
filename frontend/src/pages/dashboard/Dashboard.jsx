@@ -4,6 +4,11 @@ import {
   getAllDSAQuestions,
   getAllActivities,
 } from "../../api/api";
+import {
+  TASK_STATUS,
+  getTaskStatusMeta,
+  isDSASolvedStatus,
+} from "../../utils/statusHelpers";
 
 const isToday = (dateString) => {
   if (!dateString) return false;
@@ -124,11 +129,15 @@ const Dashboard = () => {
 
   // Summary Metrics
   const totalTasks = tasks.length;
-  const completedTasks = tasks.filter((t) => t.completed).length;
+  const completedTasks = tasks.filter(
+    (t) => t.status === TASK_STATUS.COMPLETED
+  ).length;
   const pendingTasks = totalTasks - completedTasks;
 
   const totalDSA = dsaQuestions.length;
-  const solvedDSA = dsaQuestions.filter((q) => q.completed).length;
+  const solvedDSA = dsaQuestions.filter((q) =>
+    isDSASolvedStatus(q.status)
+  ).length;
   const bookmarkedDSA = dsaQuestions.filter((q) => q.bookmarked).length;
   const dsaCompletionPct =
     totalDSA > 0 ? Math.round((solvedDSA / totalDSA) * 100) : 0;
@@ -159,10 +168,12 @@ const Dashboard = () => {
         (t) =>
           isToday(t.createdAt) ||
           t.dailyTask ||
-          (t.completed && isToday(t.completedAt))
+          (t.status === TASK_STATUS.COMPLETED && isToday(t.completedAt))
       )
       .sort((a, b) => {
-        if (a.completed !== b.completed) return a.completed ? 1 : -1;
+        const aDone = a.status === TASK_STATUS.COMPLETED;
+        const bDone = b.status === TASK_STATUS.COMPLETED;
+        if (aDone !== bDone) return aDone ? 1 : -1;
         const timeA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
         const timeB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
         return timeB - timeA;
@@ -173,7 +184,7 @@ const Dashboard = () => {
   const solvedTodayDSA = useMemo(() => {
     return dsaQuestions.filter(
       (q) =>
-        q.completed &&
+        isDSASolvedStatus(q.status) &&
         ((q.completedAt && isToday(q.completedAt)) ||
           (q.createdAt && isToday(q.createdAt)))
     ).length;
@@ -184,7 +195,9 @@ const Dashboard = () => {
     return {
       easy: {
         solved: dsaQuestions.filter(
-          (q) => q.difficulty?.toLowerCase() === "easy" && q.completed
+          (q) =>
+            q.difficulty?.toLowerCase() === "easy" &&
+            isDSASolvedStatus(q.status)
         ).length,
         total: dsaQuestions.filter(
           (q) => q.difficulty?.toLowerCase() === "easy"
@@ -192,7 +205,9 @@ const Dashboard = () => {
       },
       medium: {
         solved: dsaQuestions.filter(
-          (q) => q.difficulty?.toLowerCase() === "medium" && q.completed
+          (q) =>
+            q.difficulty?.toLowerCase() === "medium" &&
+            isDSASolvedStatus(q.status)
         ).length,
         total: dsaQuestions.filter(
           (q) => q.difficulty?.toLowerCase() === "medium"
@@ -200,7 +215,9 @@ const Dashboard = () => {
       },
       hard: {
         solved: dsaQuestions.filter(
-          (q) => q.difficulty?.toLowerCase() === "hard" && q.completed
+          (q) =>
+            q.difficulty?.toLowerCase() === "hard" &&
+            isDSASolvedStatus(q.status)
         ).length,
         total: dsaQuestions.filter(
           (q) => q.difficulty?.toLowerCase() === "hard"
@@ -374,41 +391,42 @@ const Dashboard = () => {
                     </div>
                   ) : (
                     <div className="d-flex flex-column gap-2 flex-grow-1 justify-content-start">
-                      {todayTasks.slice(0, 4).map((task) => (
-                        <div
-                          key={task.id}
-                          className="d-flex justify-content-between align-items-center p-2 px-3 rounded bg-light border"
-                          style={{ fontSize: "0.875rem" }}
-                        >
-                          <div className="d-flex align-items-center gap-2 flex-wrap text-truncate me-2">
-                            <span className="fw-semibold text-truncate">{task.title}</span>
-                            {(task.skill || task.category) && (
-                              <span
-                                className="badge bg-secondary-subtle text-secondary py-1 px-2"
-                                style={{ fontSize: "0.7rem" }}
-                              >
-                                {task.skill || task.category}
-                              </span>
-                            )}
-                            {task.dailyTask && (
-                              <span
-                                className="badge bg-info-subtle text-info-emphasis border border-info-subtle py-1 px-2"
-                                style={{ fontSize: "0.7rem" }}
-                              >
-                                Daily
-                              </span>
-                            )}
-                          </div>
-                          <span
-                            className={`badge ${
-                              task.completed ? "bg-success" : "bg-warning text-dark"
-                            } py-1 px-2 flex-shrink-0`}
-                            style={{ fontSize: "0.725rem" }}
+                      {todayTasks.slice(0, 4).map((task) => {
+                        const statusMeta = getTaskStatusMeta(task.status);
+                        return (
+                          <div
+                            key={task.id}
+                            className="d-flex justify-content-between align-items-center p-2 px-3 rounded bg-light border"
+                            style={{ fontSize: "0.875rem" }}
                           >
-                            {task.completed ? "Completed" : "Pending"}
-                          </span>
-                        </div>
-                      ))}
+                            <div className="d-flex align-items-center gap-2 flex-wrap text-truncate me-2">
+                              <span className="fw-semibold text-truncate">{task.title}</span>
+                              {(task.skill || task.category) && (
+                                <span
+                                  className="badge bg-secondary-subtle text-secondary py-1 px-2"
+                                  style={{ fontSize: "0.7rem" }}
+                                >
+                                  {task.skill || task.category}
+                                </span>
+                              )}
+                              {task.dailyTask && (
+                                <span
+                                  className="badge bg-info-subtle text-info-emphasis border border-info-subtle py-1 px-2"
+                                  style={{ fontSize: "0.7rem" }}
+                                >
+                                  Daily
+                                </span>
+                              )}
+                            </div>
+                            <span
+                              className={`badge ${statusMeta.badgeClass} py-1 px-2 flex-shrink-0`}
+                              style={{ fontSize: "0.725rem" }}
+                            >
+                              {statusMeta.label}
+                            </span>
+                          </div>
+                        );
+                      })}
                       {todayTasks.length > 4 && (
                         <small className="text-muted text-center mt-1">
                           +{todayTasks.length - 4} more tasks

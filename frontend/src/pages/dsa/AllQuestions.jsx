@@ -6,6 +6,10 @@ import {
 } from "../../api/api";
 import QuestionList from "./QuestionList";
 import AddQuestionModal from "./AddQuestionModal";
+import {
+  DSA_STATUS_OPTIONS,
+  isDSASolvedStatus,
+} from "../../utils/statusHelpers";
 
 const AllQuestions = ({
   onQuestionsChange,
@@ -21,7 +25,7 @@ const AllQuestions = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [filterDifficulty, setFilterDifficulty] = useState("all");
   const [filterTopic, setFilterTopic] = useState("all");
-  const [filterStatus, setFilterStatus] = useState("all"); // "all" | "solved" | "unsolved"
+  const [filterStatus, setFilterStatus] = useState("all"); // "all" | DSAStatus | "SOLVED_ALL" | "UNSOLVED"
 
   // Edit Modal State
   const [editingQuestion, setEditingQuestion] = useState(null);
@@ -51,19 +55,20 @@ const AllQuestions = ({
     fetchQuestions();
   }, [refreshTrigger]);
 
-  const handleToggleComplete = async (id) => {
+  const handleStatusChange = async (id, nextStatus) => {
     const question = questions.find((q) => q.id === id);
-    if (!question) return;
+    if (!question || !nextStatus || question.status === nextStatus) return;
 
     try {
       setProcessingId(id);
       setError(null);
-      const nextCompleted = !question.completed;
-      await updateDSAQuestionStatus(id, { completed: nextCompleted });
+      const updatedQuestion = await updateDSAQuestionStatus(id, {
+        status: nextStatus,
+      });
 
       setQuestions((prev) => {
         const updated = prev.map((q) =>
-          q.id === id ? { ...q, completed: nextCompleted } : q
+          q.id === id ? updatedQuestion : q
         );
         if (onQuestionsChange) onQuestionsChange(updated);
         return updated;
@@ -72,7 +77,7 @@ const AllQuestions = ({
       setError(
         err.response?.data?.message ||
           err.message ||
-          "Failed to update completion status."
+          "Failed to update question status."
       );
     } finally {
       setProcessingId(null);
@@ -87,11 +92,13 @@ const AllQuestions = ({
       setProcessingId(id);
       setError(null);
       const nextBookmarked = !question.bookmarked;
-      await updateDSAQuestionStatus(id, { bookmarked: nextBookmarked });
+      const updatedQuestion = await updateDSAQuestionStatus(id, {
+        bookmarked: nextBookmarked,
+      });
 
       setQuestions((prev) => {
         const updated = prev.map((q) =>
-          q.id === id ? { ...q, bookmarked: nextBookmarked } : q
+          q.id === id ? updatedQuestion : q
         );
         if (onQuestionsChange) onQuestionsChange(updated);
         return updated;
@@ -176,8 +183,9 @@ const AllQuestions = ({
 
       const matchesStatus =
         filterStatus === "all" ||
-        (filterStatus === "solved" && q.completed) ||
-        (filterStatus === "unsolved" && !q.completed);
+        (filterStatus === "SOLVED_ALL" && isDSASolvedStatus(q.status)) ||
+        (filterStatus === "UNSOLVED" && !isDSASolvedStatus(q.status)) ||
+        q.status === filterStatus;
 
       return (
         matchesSearch && matchesDifficulty && matchesTopic && matchesStatus
@@ -267,8 +275,13 @@ const AllQuestions = ({
               onChange={(e) => setFilterStatus(e.target.value)}
             >
               <option value="all">All Status</option>
-              <option value="solved">Solved</option>
-              <option value="unsolved">Unsolved</option>
+              <option value="SOLVED_ALL">Solved (All)</option>
+              <option value="UNSOLVED">Unsolved</option>
+              {DSA_STATUS_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
             </select>
           </div>
 
@@ -321,7 +334,7 @@ const AllQuestions = ({
                 ? "No questions added yet. Click '+ Add Question' above to get started! 🚀"
                 : "No questions match your filter criteria."
             }
-            onToggleComplete={handleToggleComplete}
+            onStatusChange={handleStatusChange}
             onToggleBookmark={handleToggleBookmark}
             onEdit={handleOpenEdit}
             onDelete={handleDelete}

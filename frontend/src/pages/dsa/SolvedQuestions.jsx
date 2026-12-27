@@ -6,6 +6,7 @@ import {
 } from "../../api/api";
 import QuestionList from "./QuestionList";
 import AddQuestionModal from "./AddQuestionModal";
+import { isDSASolvedStatus } from "../../utils/statusHelpers";
 
 const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
   const [questions, setQuestions] = useState([]);
@@ -27,7 +28,7 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
       setLoading(true);
       setError(null);
       const data = await getSolvedDSAQuestions();
-      const solved = (data || []).filter((q) => q.completed);
+      const solved = (data || []).filter((q) => isDSASolvedStatus(q.status));
       setQuestions(solved);
     } catch (err) {
       setError(
@@ -44,22 +45,23 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
     fetchSolvedQuestions();
   }, []);
 
-  const handleToggleComplete = async (id) => {
+  const handleStatusChange = async (id, nextStatus) => {
     const question = questions.find((q) => q.id === id);
-    if (!question) return;
+    if (!question || !nextStatus || question.status === nextStatus) return;
 
     try {
       setProcessingId(id);
       setError(null);
-      const nextCompleted = !question.completed;
-      await updateDSAQuestionStatus(id, { completed: nextCompleted });
+      const updatedQuestion = await updateDSAQuestionStatus(id, {
+        status: nextStatus,
+      });
 
-      // If uncompleted, remove from Solved view
-      if (!nextCompleted) {
+      // If moved back to an unsolved status, remove from Solved view
+      if (!isDSASolvedStatus(updatedQuestion.status)) {
         setQuestions((prev) => prev.filter((q) => q.id !== id));
       } else {
         setQuestions((prev) =>
-          prev.map((q) => (q.id === id ? { ...q, completed: true } : q))
+          prev.map((q) => (q.id === id ? updatedQuestion : q))
         );
       }
       if (onQuestionsChange) onQuestionsChange();
@@ -67,7 +69,7 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
       setError(
         err.response?.data?.message ||
           err.message ||
-          "Failed to update completion status."
+          "Failed to update question status."
       );
     } finally {
       setProcessingId(null);
@@ -82,12 +84,12 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
       setProcessingId(id);
       setError(null);
       const nextBookmarked = !question.bookmarked;
-      await updateDSAQuestionStatus(id, { bookmarked: nextBookmarked });
+      const updatedQuestion = await updateDSAQuestionStatus(id, {
+        bookmarked: nextBookmarked,
+      });
 
       setQuestions((prev) =>
-        prev.map((q) =>
-          q.id === id ? { ...q, bookmarked: nextBookmarked } : q
-        )
+        prev.map((q) => (q.id === id ? updatedQuestion : q))
       );
       if (onQuestionsChange) onQuestionsChange();
     } catch (err) {
@@ -125,7 +127,7 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
   };
 
   const handleSaveEdited = (updatedQuestion) => {
-    if (!updatedQuestion.completed) {
+    if (!isDSASolvedStatus(updatedQuestion.status)) {
       setQuestions((prev) => prev.filter((q) => q.id !== updatedQuestion.id));
     } else {
       setQuestions((prev) =>
@@ -281,7 +283,7 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
                 ? "No solved questions yet. Keep practicing! 💪"
                 : "No solved questions match your filter criteria."
             }
-            onToggleComplete={handleToggleComplete}
+            onStatusChange={handleStatusChange}
             onToggleBookmark={handleToggleBookmark}
             onEdit={handleOpenEdit}
             onDelete={handleDelete}

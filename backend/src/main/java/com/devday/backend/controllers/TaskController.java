@@ -1,66 +1,57 @@
 package com.devday.backend.controllers;
 
-import com.devday.backend.models.Task;
-import com.devday.backend.repositories.TaskRepository;
+import com.devday.backend.dto.TaskRequest;
+import com.devday.backend.dto.TaskResponse;
+import com.devday.backend.services.JwtService;
+import com.devday.backend.services.TaskService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/tasks")
-@CrossOrigin(origins = "*")
 public class TaskController {
 
-    private final TaskRepository taskRepository;
+    private final TaskService taskService;
 
-    public TaskController(TaskRepository taskRepository) {
-        this.taskRepository = taskRepository;
+    public TaskController(TaskService taskService) {
+        this.taskService = taskService;
     }
 
     @GetMapping
-    public ResponseEntity<List<Task>> getAllTasks() {
-        return ResponseEntity.ok(taskRepository.findAll());
+    public ResponseEntity<List<TaskResponse>> getAllTasks(@AuthenticationPrincipal Jwt jwt) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(taskService.getAllTasks(userId));
     }
 
     @PostMapping
-    public ResponseEntity<Task> addTask(@RequestBody Task task) {
-        if (task.isCompleted() && task.getCompletedAt() == null) {
-            task.setCompletedAt(LocalDateTime.now());
-        }
-        return ResponseEntity.status(HttpStatus.CREATED).body(taskRepository.save(task));
+    public ResponseEntity<TaskResponse> addTask(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody TaskRequest request
+    ) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.status(HttpStatus.CREATED).body(taskService.addTask(request, userId));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Task> updateTask(@PathVariable Long id, @RequestBody Task task) {
-        return taskRepository.findById(id)
-                .map(existing -> {
-                    existing.setTitle(task.getTitle());
-                    existing.setSkill(task.getSkill());
-                    
-                    if (task.isCompleted() && !existing.isCompleted()) {
-                        existing.setCompletedAt(task.getCompletedAt() != null ? task.getCompletedAt() : LocalDateTime.now());
-                    } else if (!task.isCompleted()) {
-                        existing.setCompletedAt(null);
-                    } else if (task.getCompletedAt() != null) {
-                        existing.setCompletedAt(task.getCompletedAt());
-                    }
-
-                    existing.setCompleted(task.isCompleted());
-                    existing.setDailyTask(task.isDailyTask());
-                    return ResponseEntity.ok(taskRepository.save(existing));
-                })
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<TaskResponse> updateTask(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long id,
+            @Valid @RequestBody TaskRequest request
+    ) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(taskService.updateTask(id, request, userId));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTask(@PathVariable Long id) {
-        if (!taskRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        taskRepository.deleteById(id);
+    public ResponseEntity<Void> deleteTask(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        Long userId = JwtService.requireUserId(jwt);
+        taskService.deleteTask(id, userId);
         return ResponseEntity.noContent().build();
     }
 }

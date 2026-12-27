@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { createDSAQuestion, updateDSAQuestion } from "../../api/api";
+import { DSA_STATUS } from "../../utils/statusHelpers";
 
 const AddQuestionModal = ({ isOpen, onClose, onSave, editingQuestion = null }) => {
   const [questionNumber, setQuestionNumber] = useState("");
@@ -72,7 +73,9 @@ const AddQuestionModal = ({ isOpen, onClose, onSave, editingQuestion = null }) =
       difficulty: difficulty || null,
       problemStatement: problemStatement.trim(),
       notes: notes.trim() || null,
-      completed: editingQuestion ? editingQuestion.completed : false,
+      status: editingQuestion
+        ? editingQuestion.status || DSA_STATUS.NEW
+        : DSA_STATUS.NEW,
       bookmarked:
         isBookmarked !== undefined
           ? isBookmarked

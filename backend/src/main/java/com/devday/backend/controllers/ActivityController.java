@@ -1,40 +1,50 @@
 package com.devday.backend.controllers;
 
-import com.devday.backend.models.Activity;
-import com.devday.backend.repositories.ActivityRepository;
+import com.devday.backend.dto.ActivityRequest;
+import com.devday.backend.dto.ActivityResponse;
+import com.devday.backend.services.ActivityService;
+import com.devday.backend.services.JwtService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/activities")
-@CrossOrigin(origins = "*")
 public class ActivityController {
 
-    private final ActivityRepository activityRepository;
+    private final ActivityService activityService;
 
-    public ActivityController(ActivityRepository activityRepository) {
-        this.activityRepository = activityRepository;
+    public ActivityController(ActivityService activityService) {
+        this.activityService = activityService;
     }
 
     @PostMapping
-    public ResponseEntity<Activity> createActivity(@RequestBody Activity activity) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(activityRepository.save(activity));
+    public ResponseEntity<ActivityResponse> createActivity(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody ActivityRequest request
+    ) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.status(HttpStatus.CREATED).body(activityService.createActivity(request, userId));
     }
 
     @GetMapping
-    public ResponseEntity<List<Activity>> getAllActivities() {
-        return ResponseEntity.ok(activityRepository.findAll());
+    public ResponseEntity<List<ActivityResponse>> getAllActivities(@AuthenticationPrincipal Jwt jwt) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(activityService.getAllActivities(userId));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteActivity(@PathVariable Long id) {
-        if (!activityRepository.existsById(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        activityRepository.deleteById(id);
+    public ResponseEntity<Void> deleteActivity(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long id
+    ) {
+        Long userId = JwtService.requireUserId(jwt);
+        activityService.deleteActivity(id, userId);
         return ResponseEntity.noContent().build();
     }
 }

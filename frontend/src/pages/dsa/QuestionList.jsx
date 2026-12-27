@@ -1,9 +1,15 @@
 import { useState } from "react";
+import {
+  DSA_STATUS,
+  DSA_STATUS_OPTIONS,
+  getDSAStatusMeta,
+  isDSASolvedStatus,
+} from "../../utils/statusHelpers";
 
 const QuestionList = ({
   questions = [],
   emptyMessage = "No questions found.",
-  onToggleComplete,
+  onStatusChange,
   onToggleBookmark,
   onEdit,
   onDelete,
@@ -34,27 +40,20 @@ const QuestionList = ({
       {questions.map((q) => {
         const isProcessing = processingId === q.id;
         const isExpanded = expandedId === q.id;
+        const statusValue = q.status || DSA_STATUS.NEW;
+        const statusMeta = getDSAStatusMeta(statusValue);
+        const isSolved = isDSASolvedStatus(statusValue);
 
         return (
           <div
             key={q.id}
             className={`rounded border transition-all ${
-              q.completed ? "bg-light" : "bg-white"
+              isSolved ? "bg-light" : "bg-white"
             } ${isExpanded ? "shadow-sm border-primary" : ""}`}
           >
             {/* Main Question Row */}
-            <div className="d-flex justify-content-between align-items-center p-3">
-              <div className="d-flex align-items-center gap-3 flex-grow-1 overflow-hidden me-3">
-                <input
-                  type="checkbox"
-                  className="form-check-input mt-0 flex-shrink-0"
-                  checked={q.completed}
-                  onChange={() => onToggleComplete && onToggleComplete(q.id)}
-                  disabled={isProcessing}
-                  id={`dsa-q-${q.id}`}
-                  title={q.completed ? "Mark as unsolved" : "Mark as solved"}
-                  style={{ cursor: "pointer", width: "1.1rem", height: "1.1rem" }}
-                />
+            <div className="d-flex justify-content-between align-items-center p-3 gap-2 flex-wrap">
+              <div className="d-flex align-items-center gap-3 flex-grow-1 overflow-hidden me-2">
                 <div
                   className="overflow-hidden"
                   style={{ cursor: "pointer" }}
@@ -65,9 +64,7 @@ const QuestionList = ({
                   <div className="d-flex align-items-center gap-2 flex-wrap">
                     <span
                       className={`fw-semibold mb-0 ${
-                        q.completed
-                          ? "text-muted"
-                          : "text-dark"
+                        isSolved ? "text-muted" : "text-dark"
                       }`}
                     >
                       {q.questionNumber && (
@@ -86,6 +83,9 @@ const QuestionList = ({
                   </div>
 
                   <div className="mt-1 d-flex gap-2 flex-wrap align-items-center">
+                    <span className={`badge ${statusMeta.badgeClass}`}>
+                      {statusMeta.label}
+                    </span>
                     {q.topic && (
                       <span className="badge bg-secondary-subtle text-secondary-emphasis">
                         {q.topic}
@@ -137,19 +137,22 @@ const QuestionList = ({
                   </button>
                 )}
 
-                {/* Solved Status Badge / Toggle */}
-                <span
-                  className={`badge ${
-                    q.completed
-                      ? "bg-success"
-                      : "bg-secondary-subtle text-secondary-emphasis"
-                  } py-2 px-2`}
-                  style={{ cursor: "pointer" }}
-                  onClick={() => onToggleComplete && onToggleComplete(q.id)}
-                  title="Click to toggle solved status"
+                {/* Status Selector */}
+                <select
+                  className="form-select form-select-sm w-auto"
+                  value={statusValue}
+                  onChange={(e) =>
+                    onStatusChange && onStatusChange(q.id, e.target.value)
+                  }
+                  disabled={isProcessing}
+                  aria-label={`Status for ${q.title}`}
                 >
-                  {q.completed ? "✓ Solved" : "Pending"}
-                </span>
+                  {DSA_STATUS_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </select>
 
                 {/* Delete Button */}
                 {onDelete && (

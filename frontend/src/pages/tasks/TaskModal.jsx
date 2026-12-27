@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { TASK_STATUS } from "../../utils/statusHelpers";
 
 const TaskModal = ({ isOpen, onClose, onTaskCreated, categories = [] }) => {
   const [title, setTitle] = useState("");
@@ -20,7 +21,7 @@ const TaskModal = ({ isOpen, onClose, onTaskCreated, categories = [] }) => {
         title: title.trim(),
         skill,
         dailyTask,
-        completed: false,
+        status: TASK_STATUS.PENDING,
       });
       // Reset & close only after success
       setTitle("");

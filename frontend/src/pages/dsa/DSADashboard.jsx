@@ -1,4 +1,8 @@
 import { useMemo } from "react";
+import {
+  getDSAStatusMeta,
+  isDSASolvedStatus,
+} from "../../utils/statusHelpers";
 
 const difficultyBadge = (difficulty) => {
   const colors = {
@@ -22,7 +26,7 @@ const isToday = (dateString) => {
 };
 
 const isSolvedToday = (q) => {
-  if (!q || !q.completed) return false;
+  if (!q || !isDSASolvedStatus(q.status)) return false;
   if (q.completedAt && isToday(q.completedAt)) return true;
   if (q.solvedAt && isToday(q.solvedAt)) return true;
   if (q.updatedAt && isToday(q.updatedAt)) return true;
@@ -32,7 +36,7 @@ const isSolvedToday = (q) => {
 
 const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
   const total = questions.length;
-  const completed = questions.filter((q) => q.completed).length;
+  const completed = questions.filter((q) => isDSASolvedStatus(q.status)).length;
   const bookmarked = questions.filter((q) => q.bookmarked).length;
   const completionPct = total > 0 ? Math.round((completed / total) * 100) : 0;
 
@@ -43,7 +47,7 @@ const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
 
   // Up to 3 unsolved questions from actual data
   const unsolvedQuestions = useMemo(() => {
-    return questions.filter((q) => !q.completed).slice(0, 3);
+    return questions.filter((q) => !isDSASolvedStatus(q.status)).slice(0, 3);
   }, [questions]);
 
   // Difficulty counts (solved vs total)
@@ -54,7 +58,9 @@ const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
         color: "success",
         total: questions.filter((q) => q.difficulty?.toLowerCase() === "easy").length,
         solved: questions.filter(
-          (q) => q.difficulty?.toLowerCase() === "easy" && q.completed
+          (q) =>
+            q.difficulty?.toLowerCase() === "easy" &&
+            isDSASolvedStatus(q.status)
         ).length,
       },
       {
@@ -62,7 +68,9 @@ const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
         color: "warning",
         total: questions.filter((q) => q.difficulty?.toLowerCase() === "medium").length,
         solved: questions.filter(
-          (q) => q.difficulty?.toLowerCase() === "medium" && q.completed
+          (q) =>
+            q.difficulty?.toLowerCase() === "medium" &&
+            isDSASolvedStatus(q.status)
         ).length,
       },
       {
@@ -70,7 +78,9 @@ const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
         color: "danger",
         total: questions.filter((q) => q.difficulty?.toLowerCase() === "hard").length,
         solved: questions.filter(
-          (q) => q.difficulty?.toLowerCase() === "hard" && q.completed
+          (q) =>
+            q.difficulty?.toLowerCase() === "hard" &&
+            isDSASolvedStatus(q.status)
         ).length,
       },
     ];
@@ -80,7 +90,7 @@ const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
   const topTopics = useMemo(() => {
     const topicCounts = {};
     questions.forEach((q) => {
-      if (q.topic && q.completed) {
+      if (q.topic && isDSASolvedStatus(q.status)) {
         topicCounts[q.topic] = (topicCounts[q.topic] || 0) + 1;
       }
     });
@@ -210,54 +220,63 @@ const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
                 </div>
               ) : (
                 <div className="d-flex flex-column justify-content-start gap-2 flex-grow-1">
-                  {unsolvedQuestions.map((q) => (
-                    <div
-                      key={q.id}
-                      className="p-3 rounded border bg-light d-flex justify-content-between align-items-center"
-                      style={{ cursor: "pointer", transition: "all 0.15s ease-in-out" }}
-                      onClick={() =>
-                        onSelectQuestionForCoach && onSelectQuestionForCoach(q)
-                      }
-                      role="button"
-                      title="Click to practice with DSA Coach"
-                    >
-                      <div className="me-2 overflow-hidden">
-                        <div
-                          className="fw-semibold text-truncate"
-                          title={q.title}
-                          style={{ fontSize: "0.925rem" }}
-                        >
-                          {q.questionNumber ? `#${q.questionNumber} ` : ""}
-                          {q.title}
-                        </div>
-                        <div className="d-flex gap-2 flex-wrap mt-1">
-                          {q.topic && (
-                            <span
-                              className="badge bg-secondary-subtle text-secondary-emphasis py-1 px-2"
-                              style={{ fontSize: "0.725rem" }}
-                            >
-                              {q.topic}
-                            </span>
-                          )}
-                          {q.difficulty && (
-                            <span
-                              className={`badge ${difficultyBadge(q.difficulty)} py-1 px-2`}
-                              style={{ fontSize: "0.725rem" }}
-                            >
-                              {q.difficulty.charAt(0).toUpperCase() +
-                                q.difficulty.slice(1)}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <span
-                        className="text-primary fw-semibold small text-nowrap d-flex align-items-center gap-1"
-                        style={{ fontSize: "0.85rem" }}
+                  {unsolvedQuestions.map((q) => {
+                    const statusMeta = getDSAStatusMeta(q.status);
+                    return (
+                      <div
+                        key={q.id}
+                        className="p-3 rounded border bg-light d-flex justify-content-between align-items-center"
+                        style={{ cursor: "pointer", transition: "all 0.15s ease-in-out" }}
+                        onClick={() =>
+                          onSelectQuestionForCoach && onSelectQuestionForCoach(q)
+                        }
+                        role="button"
+                        title="Click to practice with DSA Coach"
                       >
-                        Coach &rarr;
-                      </span>
-                    </div>
-                  ))}
+                        <div className="me-2 overflow-hidden">
+                          <div
+                            className="fw-semibold text-truncate"
+                            title={q.title}
+                            style={{ fontSize: "0.925rem" }}
+                          >
+                            {q.questionNumber ? `#${q.questionNumber} ` : ""}
+                            {q.title}
+                          </div>
+                          <div className="d-flex gap-2 flex-wrap mt-1">
+                            <span
+                              className={`badge ${statusMeta.badgeClass} py-1 px-2`}
+                              style={{ fontSize: "0.725rem" }}
+                            >
+                              {statusMeta.label}
+                            </span>
+                            {q.topic && (
+                              <span
+                                className="badge bg-secondary-subtle text-secondary-emphasis py-1 px-2"
+                                style={{ fontSize: "0.725rem" }}
+                              >
+                                {q.topic}
+                              </span>
+                            )}
+                            {q.difficulty && (
+                              <span
+                                className={`badge ${difficultyBadge(q.difficulty)} py-1 px-2`}
+                                style={{ fontSize: "0.725rem" }}
+                              >
+                                {q.difficulty.charAt(0).toUpperCase() +
+                                  q.difficulty.slice(1)}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <span
+                          className="text-primary fw-semibold small text-nowrap d-flex align-items-center gap-1"
+                          style={{ fontSize: "0.85rem" }}
+                        >
+                          Coach &rarr;
+                        </span>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -332,41 +351,50 @@ const DSADashboard = ({ questions = [], onSelectQuestionForCoach }) => {
                 </div>
               ) : (
                 <div className="d-flex flex-column gap-2 flex-grow-1 justify-content-start">
-                  {solvedToday.map((q) => (
-                    <div
-                      key={q.id}
-                      className="d-flex justify-content-between align-items-center py-2 px-3 rounded bg-light border"
-                      style={{ fontSize: "0.875rem" }}
-                    >
-                      <span className="fw-medium text-truncate me-2">
-                        {q.questionNumber ? (
-                          <span className="text-secondary me-1">
-                            #{q.questionNumber}
-                          </span>
-                        ) : null}
-                        {q.title}
-                      </span>
-                      <div className="d-flex align-items-center gap-2 flex-shrink-0">
-                        {q.topic && (
+                  {solvedToday.map((q) => {
+                    const statusMeta = getDSAStatusMeta(q.status);
+                    return (
+                      <div
+                        key={q.id}
+                        className="d-flex justify-content-between align-items-center py-2 px-3 rounded bg-light border"
+                        style={{ fontSize: "0.875rem" }}
+                      >
+                        <span className="fw-medium text-truncate me-2">
+                          {q.questionNumber ? (
+                            <span className="text-secondary me-1">
+                              #{q.questionNumber}
+                            </span>
+                          ) : null}
+                          {q.title}
+                        </span>
+                        <div className="d-flex align-items-center gap-2 flex-shrink-0">
                           <span
-                            className="badge bg-secondary-subtle text-secondary-emphasis py-1 px-2"
+                            className={`badge ${statusMeta.badgeClass} py-1 px-2`}
                             style={{ fontSize: "0.725rem" }}
                           >
-                            {q.topic}
+                            {statusMeta.label}
                           </span>
-                        )}
-                        {q.difficulty && (
-                          <span
-                            className={`badge ${difficultyBadge(q.difficulty)} py-1 px-2`}
-                            style={{ fontSize: "0.725rem" }}
-                          >
-                            {q.difficulty.charAt(0).toUpperCase() +
-                              q.difficulty.slice(1)}
-                          </span>
-                        )}
+                          {q.topic && (
+                            <span
+                              className="badge bg-secondary-subtle text-secondary-emphasis py-1 px-2"
+                              style={{ fontSize: "0.725rem" }}
+                            >
+                              {q.topic}
+                            </span>
+                          )}
+                          {q.difficulty && (
+                            <span
+                              className={`badge ${difficultyBadge(q.difficulty)} py-1 px-2`}
+                              style={{ fontSize: "0.725rem" }}
+                            >
+                              {q.difficulty.charAt(0).toUpperCase() +
+                                q.difficulty.slice(1)}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

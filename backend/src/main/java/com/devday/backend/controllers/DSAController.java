@@ -1,17 +1,21 @@
 package com.devday.backend.controllers;
 
-import com.devday.backend.models.DSA;
+import com.devday.backend.dto.DSARequest;
+import com.devday.backend.dto.DSAResponse;
+import com.devday.backend.dto.DSAStatusRequest;
 import com.devday.backend.services.DSAService;
+import com.devday.backend.services.JwtService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 @RestController
-@RequestMapping({"/api/dsa"})
-@CrossOrigin(origins = "*")
+@RequestMapping("/api/dsa")
 public class DSAController {
 
     private final DSAService dsaService;
@@ -21,53 +25,68 @@ public class DSAController {
     }
 
     @PostMapping
-    public ResponseEntity<DSA> saveQuestion(@RequestBody DSA question) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(dsaService.saveQuestion(question));
+    public ResponseEntity<DSAResponse> saveQuestion(
+            @AuthenticationPrincipal Jwt jwt,
+            @Valid @RequestBody DSARequest request
+    ) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.status(HttpStatus.CREATED).body(dsaService.saveQuestion(request, userId));
     }
 
     @GetMapping
-    public ResponseEntity<List<DSA>> getAllQuestions() {
-        return ResponseEntity.ok(dsaService.getAllQuestions());
+    public ResponseEntity<List<DSAResponse>> getAllQuestions(@AuthenticationPrincipal Jwt jwt) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(dsaService.getAllQuestions(userId));
     }
 
     @GetMapping("/bookmarked")
-    public ResponseEntity<List<DSA>> getBookmarkedQuestions() {
-        return ResponseEntity.ok(dsaService.getBookmarkedQuestions());
+    public ResponseEntity<List<DSAResponse>> getBookmarkedQuestions(@AuthenticationPrincipal Jwt jwt) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(dsaService.getBookmarkedQuestions(userId));
     }
 
     @GetMapping("/solved")
-    public ResponseEntity<List<DSA>> getSolvedQuestions() {
-        return ResponseEntity.ok(dsaService.getSolvedQuestions());
+    public ResponseEntity<List<DSAResponse>> getSolvedQuestions(@AuthenticationPrincipal Jwt jwt) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(dsaService.getSolvedQuestions(userId));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<DSA> getQuestionById(@PathVariable Long id) {
-        return dsaService.getQuestionById(id)
-                .map(ResponseEntity::ok)
-                .orElseGet(() -> ResponseEntity.notFound().build());
+    public ResponseEntity<DSAResponse> getQuestionById(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long id
+    ) {
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(dsaService.getQuestionById(id, userId));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<DSA> updateQuestion(
+    public ResponseEntity<DSAResponse> updateQuestion(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long id,
-            @RequestBody DSA question
+            @Valid @RequestBody DSARequest request
     ) {
-        DSA updated = dsaService.updateQuestion(id, question);
-        return ResponseEntity.ok(updated);
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(dsaService.updateQuestion(id, request, userId));
     }
 
     @PatchMapping("/{id}")
-    public ResponseEntity<DSA> updateQuestionStatus(
+    public ResponseEntity<DSAResponse> updateQuestionStatus(
+            @AuthenticationPrincipal Jwt jwt,
             @PathVariable Long id,
-            @RequestBody Map<String, Boolean> updates
+            @Valid @RequestBody DSAStatusRequest updates
     ) {
-        DSA updated = dsaService.updateQuestionStatus(id, updates);
-        return ResponseEntity.ok(updated);
+        Long userId = JwtService.requireUserId(jwt);
+        return ResponseEntity.ok(dsaService.updateQuestionStatus(id, updates, userId));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteQuestion(@PathVariable Long id) {
-        dsaService.deleteQuestion(id);
+    public ResponseEntity<Void> deleteQuestion(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable Long id
+    ) {
+        Long userId = JwtService.requireUserId(jwt);
+        dsaService.deleteQuestion(id, userId);
         return ResponseEntity.noContent().build();
     }
 }
