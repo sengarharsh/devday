@@ -1,13 +1,10 @@
 import { useState } from "react";
-
-const difficultyBadge = (difficulty) => {
-  const colors = {
-    easy: "bg-success",
-    medium: "bg-warning text-dark",
-    hard: "bg-danger",
-  };
-  return colors[difficulty?.toLowerCase()] || "bg-secondary";
-};
+import {
+  getDifficultyBadgeClass,
+  formatDifficultyLabel,
+} from "../../utils/statusHelpers";
+import Panel from "../../components/ui/Panel";
+import ErrorBanner from "../../components/ui/ErrorBanner";
 
 const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
   const [input, setInput] = useState("");
@@ -16,7 +13,7 @@ const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
     {
       id: "welcome",
       role: "coach",
-      text: "Welcome to DSA Coach! 👋\n\nPaste a problem statement or describe a DSA problem, and we'll work through it together step by step.\n\nI won't give you the answer directly — instead, I'll guide you with hints so you truly learn the approach.",
+      text: "This view is a preview of the planned DSA Coach.\n\nPaste a problem statement or describe your approach to preview the conversation layout. No AI model is connected yet.",
     },
   ]);
 
@@ -24,16 +21,17 @@ const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
     e.preventDefault();
     if (!input.trim()) return;
 
+    const now = Date.now();
     const userMessage = {
-      id: Date.now().toString(),
+      id: `${now}-user`,
       role: "user",
       text: input.trim(),
     };
 
     const coachReply = {
-      id: (Date.now() + 1).toString(),
+      id: `${now}-coach`,
       role: "coach",
-      text: "🚧 AI coaching will be connected once the question workflow is finalized.\n\nPlanned AI Capabilities:\n1. Problem breakdown & edge case analysis\n2. Guiding hints without spoiling the full solution\n3. Time and space complexity trade-offs\n4. Code review & test case debugging",
+      text: "AI coaching is not yet connected. Once connected, it is planned to cover problem breakdown, guiding hints, complexity trade-offs, and debugging.",
     };
 
     setMessages((prev) => [...prev, userMessage, coachReply]);
@@ -41,61 +39,68 @@ const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
   };
 
   return (
-    <div
-      className="card shadow-sm border-0 overflow-hidden"
-      style={{ height: "70vh" }}
+    <Panel
+      title="DSA Coach"
+      subtitle="Step-by-step practice companion (placeholder)"
+      meta={<span className="dd-badge dd-badge-notice">Not connected</span>}
+      flush
     >
-      <div className="card-header bg-white border-bottom">
-        <h5 className="fw-bold mb-0">DSA Coach</h5>
-        <small className="text-muted">
-          Work through problems step-by-step with guided hints
-        </small>
+      <div className="px-4 pt-3">
+        <ErrorBanner
+          variant="notice"
+          message="DSA Coach is not yet connected to an AI backend. Messages sent here stay in this browser tab and receive a static placeholder reply."
+        />
       </div>
 
-      {/* Active Problem Banner */}
       {selectedQuestion && (
-        <div className="bg-primary-subtle border-bottom px-3 py-2">
-          <div className="d-flex justify-content-between align-items-center">
-            <div className="d-flex align-items-center gap-2 flex-wrap">
-              <span className="badge bg-primary">Active Problem</span>
-              <span className="fw-semibold">
-                {selectedQuestion.questionNumber
-                  ? `#${selectedQuestion.questionNumber} `
-                  : ""}
+        <div
+          className="mx-4 mt-3 p-3 rounded border"
+          style={{
+            backgroundColor: "var(--dd-bg)",
+            borderColor: "var(--dd-divider)",
+          }}
+        >
+          <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <div className="d-flex align-items-center gap-2 flex-wrap min-w-0">
+              <span className="dd-badge dd-badge-outline">Active problem</span>
+              <span className="fw-medium">
+                {selectedQuestion.questionNumber != null && (
+                  <span className="dd-mono dd-text-muted me-2">
+                    #{selectedQuestion.questionNumber}
+                  </span>
+                )}
                 {selectedQuestion.title}
               </span>
               {selectedQuestion.topic && (
-                <span className="badge bg-secondary-subtle text-secondary-emphasis">
+                <span className="dd-badge dd-badge-neutral">
                   {selectedQuestion.topic}
                 </span>
               )}
               {selectedQuestion.difficulty && (
                 <span
-                  className={`badge ${difficultyBadge(
-                    selectedQuestion.difficulty
-                  )}`}
+                  className={getDifficultyBadgeClass(selectedQuestion.difficulty)}
                 >
-                  {selectedQuestion.difficulty.charAt(0).toUpperCase() +
-                    selectedQuestion.difficulty.slice(1)}
+                  {formatDifficultyLabel(selectedQuestion.difficulty)}
                 </span>
               )}
             </div>
-            <div className="d-flex align-items-center gap-2">
+
+            <div className="d-flex align-items-center gap-2 flex-shrink-0">
               {selectedQuestion.problemStatement && (
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-primary"
+                  className="btn btn-outline-secondary btn-sm"
                   onClick={() => setShowProblemStatement((prev) => !prev)}
+                  aria-expanded={showProblemStatement}
                 >
-                  {showProblemStatement ? "Hide Problem" : "View Problem"}
+                  {showProblemStatement ? "Hide problem" : "View problem"}
                 </button>
               )}
               {onClearSelectedQuestion && (
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-secondary"
+                  className="btn btn-outline-secondary btn-sm"
                   onClick={onClearSelectedQuestion}
-                  title="Clear active problem"
                 >
                   Clear
                 </button>
@@ -105,11 +110,14 @@ const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
 
           {showProblemStatement && selectedQuestion.problemStatement && (
             <div
-              className="mt-2 p-2 px-3 bg-white rounded border small text-secondary"
+              className="mt-3 p-3 rounded border small"
               style={{
-                maxHeight: "150px",
+                backgroundColor: "var(--dd-surface)",
+                borderColor: "var(--dd-divider)",
+                maxHeight: "180px",
                 overflowY: "auto",
                 whiteSpace: "pre-wrap",
+                lineHeight: "1.6",
               }}
             >
               {selectedQuestion.problemStatement}
@@ -118,8 +126,10 @@ const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
         </div>
       )}
 
-      {/* Chat Messages */}
-      <div className="card-body overflow-auto d-flex flex-column gap-3 p-3">
+      <div
+        className="px-4 py-4 d-flex flex-column gap-3"
+        style={{ minHeight: "320px", maxHeight: "480px", overflowY: "auto" }}
+      >
         {messages.map((msg) => (
           <div
             key={msg.id}
@@ -130,15 +140,27 @@ const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
             }`}
           >
             <div
-              className={`p-3 rounded-3 ${
-                msg.role === "user" ? "bg-primary text-white" : "bg-light border"
-              }`}
-              style={{ maxWidth: "75%", whiteSpace: "pre-line" }}
+              className="px-3 py-2 border small"
+              style={{
+                maxWidth: "min(620px, 85%)",
+                borderRadius: "var(--dd-radius-control)",
+                whiteSpace: "pre-line",
+                lineHeight: "1.55",
+                backgroundColor:
+                  msg.role === "user"
+                    ? "var(--dd-accent)"
+                    : "var(--dd-bg)",
+                borderColor:
+                  msg.role === "user"
+                    ? "var(--dd-accent)"
+                    : "var(--dd-divider)",
+                color: msg.role === "user" ? "#FFFFFF" : "var(--dd-text)",
+              }}
             >
               {msg.role === "coach" && (
-                <small className="d-block fw-bold text-secondary mb-1">
-                  🤖 Coach
-                </small>
+                <div className="fw-semibold dd-text-muted mb-1" style={{ fontSize: "0.75rem" }}>
+                  Coach placeholder
+                </div>
               )}
               {msg.text}
             </div>
@@ -146,26 +168,32 @@ const DSACoach = ({ selectedQuestion, onClearSelectedQuestion }) => {
         ))}
       </div>
 
-      {/* Input Box */}
-      <div className="card-footer bg-white border-top p-3">
+      <div
+        className="px-4 py-3 border-top"
+        style={{ backgroundColor: "var(--dd-bg)" }}
+      >
         <form onSubmit={handleSend} className="d-flex gap-2">
+          <label htmlFor="dsaCoachInput" className="dd-sr-only">
+            Message for DSA Coach preview
+          </label>
           <input
+            id="dsaCoachInput"
             type="text"
             className="form-control"
-            placeholder="Ask a question or explain your approach..."
+            placeholder="Write a question or approach to preview..."
             value={input}
             onChange={(e) => setInput(e.target.value)}
           />
           <button
             type="submit"
-            className="btn btn-primary"
+            className="btn btn-primary flex-shrink-0"
             disabled={!input.trim()}
           >
             Send
           </button>
         </form>
       </div>
-    </div>
+    </Panel>
   );
 };
 

@@ -1,10 +1,11 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import DSADashboard from "./DSADashboard";
 import AllQuestions from "./AllQuestions";
 import DSACoach from "./DSACoach";
 import SolvedQuestions from "./SolvedQuestions";
 import BookmarkedQuestions from "./BookmarkedQuestions";
 import AddQuestionModal from "./AddQuestionModal";
+import PageHeader from "../../components/ui/PageHeader";
 import { getAllDSAQuestions } from "../../api/api";
 
 const tabs = [
@@ -15,25 +16,50 @@ const tabs = [
   { key: "bookmarked", label: "Bookmarked Questions" },
 ];
 
-const DSA = () => {
+const DSA = ({ externalRefreshTrigger = 0 }) => {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [questions, setQuestions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [selectedQuestionForCoach, setSelectedQuestionForCoach] = useState(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
-
-  const fetchQuestions = async () => {
-    try {
-      const data = await getAllDSAQuestions();
-      setQuestions(data);
-    } catch (err) {
-      console.error("Failed to fetch DSA questions:", err);
-    }
-  };
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+
+    const fetchQuestions = async () => {
+      try {
+        const data = await getAllDSAQuestions();
+        if (cancelled) return;
+        setQuestions(data || []);
+        setError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          err.response?.data?.message ||
+            err.message ||
+            "Failed to load DSA questions from server."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
     fetchQuestions();
-  }, [activeTab, refreshKey]);
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab, refreshKey, externalRefreshTrigger, retryCount]);
+
+  const handleRetryDashboard = () => {
+    setLoading(true);
+    setError(null);
+    setRetryCount((prev) => prev + 1);
+  };
 
   const handleSave = (newQuestion) => {
     setQuestions((prev) => [newQuestion, ...prev]);
@@ -49,21 +75,19 @@ const DSA = () => {
     setSelectedQuestionForCoach(null);
   };
 
+  const handleTriggerRefresh = useCallback(() => {
+    setRefreshKey((prev) => prev + 1);
+  }, []);
+
   const renderTab = () => {
     switch (activeTab) {
-      case "dashboard":
-        return (
-          <DSADashboard
-            questions={questions}
-            onSelectQuestionForCoach={handleSelectQuestionForCoach}
-          />
-        );
       case "questions":
         return (
           <AllQuestions
             onQuestionsChange={setQuestions}
-            refreshTrigger={refreshKey}
+            refreshTrigger={refreshKey + externalRefreshTrigger}
             onSelectQuestionForCoach={handleSelectQuestionForCoach}
+            onOpenAddModal={() => setIsAddModalOpen(true)}
           />
         );
       case "coach":
@@ -77,67 +101,71 @@ const DSA = () => {
         return (
           <SolvedQuestions
             onSelectQuestionForCoach={handleSelectQuestionForCoach}
-            onQuestionsChange={() => setRefreshKey((prev) => prev + 1)}
+            onQuestionsChange={handleTriggerRefresh}
+            onSwitchTab={setActiveTab}
+            refreshTrigger={refreshKey + externalRefreshTrigger}
           />
         );
       case "bookmarked":
         return (
           <BookmarkedQuestions
             onSelectQuestionForCoach={handleSelectQuestionForCoach}
-            onQuestionsChange={() => setRefreshKey((prev) => prev + 1)}
+            onQuestionsChange={handleTriggerRefresh}
+            onSwitchTab={setActiveTab}
+            refreshTrigger={refreshKey + externalRefreshTrigger}
           />
         );
+      case "dashboard":
       default:
         return (
           <DSADashboard
             questions={questions}
+            loading={loading}
+            error={error}
+            onRetry={handleRetryDashboard}
             onSelectQuestionForCoach={handleSelectQuestionForCoach}
+            onOpenAddModal={() => setIsAddModalOpen(true)}
           />
         );
     }
   };
 
   return (
-    <div className="d-flex flex-column flex-grow-1">
-      {/* Page Header */}
-      <div className="d-flex justify-content-between align-items-center mb-2">
-        <div>
-          <h2 className="fw-bold mb-0" style={{ fontSize: "1.5rem" }}>
-            DSA
-          </h2>
-          <p className="text-muted small mb-0">
-            Manage your Daily Practice & Questions
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary d-flex align-items-center gap-2"
-          onClick={() => setIsAddModalOpen(true)}
-        >
-          <span className="fw-bold fs-6">+</span> Add Question
-        </button>
-      </div>
+    <div className="dd-stack-4">
+      <PageHeader
+        title="DSA"
+        subtitle="Manage your problem list, progress, and saved questions."
+        action={
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={() => setIsAddModalOpen(true)}
+          >
+            Add question
+          </button>
+        }
+      />
 
-      {/* Tab Navigation */}
-      <ul className="nav nav-tabs mb-3">
-        {tabs.map((tab) => (
-          <li key={tab.key} className="nav-item">
+      <div className="dd-tabs" role="tablist" aria-label="DSA sections">
+        {tabs.map((tab) => {
+          const isActive = activeTab === tab.key;
+          return (
             <button
-              className={`nav-link ${activeTab === tab.key ? "active" : ""}`}
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              className={`dd-tab ${isActive ? "is-active" : ""}`}
               onClick={() => setActiveTab(tab.key)}
             >
               {tab.label}
             </button>
-          </li>
-        ))}
-      </ul>
-
-      {/* Active Tab Content */}
-      <div className="flex-grow-1 d-flex flex-column" style={{ minHeight: 0 }}>
-        {renderTab()}
+          );
+        })}
       </div>
 
-      {/* Add Question Modal */}
+      <div>{renderTab()}</div>
+
       <AddQuestionModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}

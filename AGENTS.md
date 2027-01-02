@@ -19,7 +19,8 @@ DevDay helps people remember what they practised. Before adding anything, check 
 ## Frontend (`frontend/`)
 
 - React, plain JS/JSX, Bootstrap. No router or TypeScript unless asked.
-- All API calls go through `src/api/api.js` and `customAxios.js`. Keep auth header attachment and `401` handling in `customAxios.js` once frontend auth is built.
+- All API calls go through `src/api/api.js` and `customAxios.js`. Keep auth header attachment and `401` handling in `customAxios.js`.
+- Follow [docs/DESIGN.md](docs/DESIGN.md) tokens and reuse `src/components/ui/` primitives (no gradients, emoji, or unconfirmed deletes).
 - Show loading, empty and error states, and block double submission.
 
 ## Backend (`backend/`)

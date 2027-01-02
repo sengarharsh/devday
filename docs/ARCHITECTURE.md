@@ -12,7 +12,8 @@ Spring Boot controllers -> services -> JPA repositories
 
 - All five controllers (`AuthController`, `DSAController`, `BrainDumpController`, `TaskController`, `ActivityController`) follow Controller → Service → Repository.
 - All endpoints use request/response DTOs (`RegisterRequest`, `LoginRequest`, `AuthResponse`, `Task*`, `Activity*`, `DSA*`, `BrainDump*`, `ApiErrorResponse`). JPA entities are never returned directly.
-- Filtering, streaks and summaries are computed in the browser.
+- Filtering, streaks, summaries, and Dashboard's Unsolved Questions list are computed in the browser from existing API responses.
+- UI primitives live in `src/components/ui/` and visual tokens in `src/index.css` (see [DESIGN.md](DESIGN.md)). Brain Dump remains in main navigation.
 
 ## Current Auth & Security Architecture (backend and frontend implemented)
 
@@ -57,8 +58,8 @@ ReviewController -> ReviewService (@Transactional)
 
 | Issue | When to fix |
 |---|---|
-| Database password and fallback JWT secret in `application.properties` | **Owner updating:** rotate/remove and supply via environment variables |
-| `ddl-auto=update` and `show-sql=true` in `application.properties` | Switch to `validate` (with migration tool) and turn SQL logging off before deployment |
+| Plaintext database password and fallback JWT secret in `application.properties` | Rotate/remove and supply via required environment variables (no fallback default) |
+| No migration tool (e.g. Flyway) or baseline SQL scripts in repo (`ddl-auto=validate` and `show-sql=false` are already set) | Add and baseline migrations before Phase 1 schema changes |
 | `localStorage` JWT storage is readable by same-origin JS (XSS risk) | Revisit with `HttpOnly` cookies before broad public rollout if needed |
 | Hardcoded CORS origins (`localhost:5173`, `localhost:3000`) | Before deployment (Phase 2) |
 | Frontend `npm run lint` / `npm run build` and backend `./mvnw.cmd test` not yet run in this environment; MockMvc security tests need `spring-security-test` (not yet approved in `pom.xml`) | Run locally now; add MockMvc tests before deployment |
@@ -66,5 +67,4 @@ ReviewController -> ReviewService (@Transactional)
 | `User` has no `enabled` flag; `UNIQUE (email)` is case-sensitive at DB level | Minor / if account disabling or direct SQL writes are needed |
 | `BrainDumpService.getAllBrainDumps` uses `findByUserId` without `createdAt` desc ordering (frontend sorts client-side) | Minor |
 | `TaskService.getTaskById` and `ActivityService.getActivityById` have no controller endpoints | Minor / leave until needed |
-| "Solved today" uses the question's creation date | Phase 1, using attempts |
-| Task label says "resets daily" but nothing resets | Phase 1, remove the label text |
+| `DSAResponse` has no `completedAt` field (`Dashboard` no longer substitutes `createdAt` and shows `"—"` / `"Solved date unavailable"` when absent; `DSADashboard` still falls back to `createdAt`) | Phase 1, using attempts |

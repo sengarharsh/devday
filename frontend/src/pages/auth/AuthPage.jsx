@@ -13,26 +13,34 @@ const AuthPage = () => {
   };
 
   return (
-    <div className="vh-100 overflow-auto page-bg-gradient d-flex align-items-center justify-content-center p-3">
-      <div className="card shadow-sm border-0 w-100" style={{ maxWidth: "420px" }}>
-        <div className="card-body p-4 p-md-5">
-          <div className="text-center mb-4">
-            <h3 className="fw-bold mb-1">DevDay</h3>
-            <p className="text-muted small mb-0">
-              {mode === "login"
-                ? "Sign in to continue your preparation."
-                : "Create an account to track your progress."}
-            </p>
+    <main className="dd-auth-page">
+      <section className="dd-auth-panel" aria-labelledby="auth-heading">
+        <div className="mb-4">
+          <div className="dd-brand mb-3">
+            <span className="dd-brand-mark" aria-hidden="true" />
+            DevDay
           </div>
-
-          {mode === "login" ? (
-            <Login onSwitchToRegister={() => handleSwitchMode("register")} />
-          ) : (
-            <Register onSwitchToLogin={() => handleSwitchMode("login")} />
-          )}
+          <h1
+            id="auth-heading"
+            className="fw-semibold mb-1"
+            style={{ fontSize: "1.25rem", letterSpacing: "-0.02em" }}
+          >
+            {mode === "login" ? "Sign in" : "Create account"}
+          </h1>
+          <p className="dd-text-muted small mb-0">
+            {mode === "login"
+              ? "Continue your daily interview preparation."
+              : "Track your questions, tasks, and practice sessions."}
+          </p>
         </div>
-      </div>
-    </div>
+
+        {mode === "login" ? (
+          <Login onSwitchToRegister={() => handleSwitchMode("register")} />
+        ) : (
+          <Register onSwitchToLogin={() => handleSwitchMode("login")} />
+        )}
+      </section>
+    </main>
   );
 };
 

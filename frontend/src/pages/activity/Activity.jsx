@@ -4,6 +4,11 @@ import {
   createActivity,
   deleteActivity,
 } from "../../api/api";
+import PageHeader from "../../components/ui/PageHeader";
+import Panel from "../../components/ui/Panel";
+import EmptyState from "../../components/ui/EmptyState";
+import ErrorBanner from "../../components/ui/ErrorBanner";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import ActivityForm from "./ActivityForm";
 import ActivityTable from "./ActivityTable";
 import ActivitySummary from "./ActivitySummary";
@@ -20,35 +25,62 @@ const isToday = (dateString) => {
   );
 };
 
-const Activity = () => {
+const formatDateGroup = (dateString, fallback = "Prior Activities") => {
+  const d = dateString ? new Date(dateString) : null;
+  if (!d || isNaN(d.getTime())) return fallback;
+  return d.toLocaleDateString("en-US", {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+const Activity = ({ refreshTrigger = 0 }) => {
   const [activities, setActivities] = useState([]);
-  const [viewMode, setViewMode] = useState("today"); // "today" | "past"
+  const [viewMode, setViewMode] = useState("today");
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [activityToDelete, setActivityToDelete] = useState(null);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [processingId, setProcessingId] = useState(null);
-
-  const fetchActivities = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await getAllActivities();
-      setActivities(data);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Failed to load activities from server."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+
+    const fetchActivities = async () => {
+      try {
+        const data = await getAllActivities();
+        if (cancelled) return;
+        setActivities(data || []);
+        setError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          err.response?.data?.message ||
+            err.message ||
+            "Failed to load activities from server."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
     fetchActivities();
-  }, []);
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTrigger, retryCount]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setRetryCount((prev) => prev + 1);
+  };
 
   const handleAddActivity = async (payload) => {
     try {
@@ -60,8 +92,8 @@ const Activity = () => {
     } catch (err) {
       const msg =
         err.response?.data?.message ||
-          err.message ||
-          "Failed to save activity.";
+        err.message ||
+        "Failed to save activity.";
       setError(msg);
       throw err;
     } finally {
@@ -69,24 +101,27 @@ const Activity = () => {
     }
   };
 
-  const handleDeleteActivity = async (id) => {
+  const handleConfirmDelete = async () => {
+    if (!activityToDelete) return;
+    const id = activityToDelete.id;
     try {
       setProcessingId(id);
       setError(null);
       await deleteActivity(id);
       setActivities((prev) => prev.filter((a) => a.id !== id));
+      setActivityToDelete(null);
     } catch (err) {
       setError(
         err.response?.data?.message ||
           err.message ||
           "Failed to delete activity."
       );
+      setActivityToDelete(null);
     } finally {
       setProcessingId(null);
     }
   };
 
-  // Filter and sort today's activities (newest first)
   const todayActivities = useMemo(() => {
     return activities
       .filter((a) => isToday(a.createdAt))
@@ -97,7 +132,15 @@ const Activity = () => {
       });
   }, [activities]);
 
-  // Filter past activities and group by date (newest date first, newest within date first)
+  const groupedTodayActivities = useMemo(() => {
+    if (todayActivities.length === 0) return [];
+    const label = `Today — ${formatDateGroup(
+      todayActivities[0].createdAt || new Date().toISOString(),
+      "Today"
+    )}`;
+    return [[label, todayActivities]];
+  }, [todayActivities]);
+
   const groupedPastActivities = useMemo(() => {
     const past = activities.filter((a) => !isToday(a.createdAt));
     const sorted = [...past].sort((a, b) => {
@@ -108,17 +151,7 @@ const Activity = () => {
 
     const map = new Map();
     sorted.forEach((act) => {
-      const d = act.createdAt ? new Date(act.createdAt) : null;
-      const dateKey =
-        d && !isNaN(d.getTime())
-          ? d.toLocaleDateString("en-US", {
-              weekday: "short",
-              year: "numeric",
-              month: "short",
-              day: "numeric",
-            })
-          : "Prior Activities";
-
+      const dateKey = formatDateGroup(act.createdAt);
       if (!map.has(dateKey)) {
         map.set(dateKey, []);
       }
@@ -132,124 +165,118 @@ const Activity = () => {
     return activities.filter((a) => !isToday(a.createdAt)).length;
   }, [activities]);
 
-  return (
-    <div>
-      {/* Page Header */}
-      <div className="d-flex justify-content-between align-items-center mb-4">
-        <div>
-          <h2 className="fw-bold mb-1">Activity</h2>
-          <p className="text-muted mb-0">
-            Track your daily learning and development activities.
-          </p>
-        </div>
-        <button
-          type="button"
-          className="btn btn-primary d-flex align-items-center gap-2"
-          onClick={() => setIsModalOpen(true)}
-        >
-          <span className="fw-bold fs-6">+</span> Add Activity
-        </button>
-      </div>
+  const tabs = [
+    { key: "today", label: "Today", count: todayActivities.length },
+    { key: "past", label: "Past", count: pastCount },
+  ];
 
-      {/* Global Error Alert with Retry */}
-      {error && (
-        <div
-          className="alert alert-danger alert-dismissible fade show d-flex justify-content-between align-items-center mb-4"
-          role="alert"
-        >
-          <span>{error}</span>
+  return (
+    <div className="dd-stack-5">
+      <PageHeader
+        title="Activity"
+        subtitle="Timeline of your daily learning and practice sessions."
+        action={
           <button
             type="button"
-            className="btn btn-sm btn-outline-danger ms-3"
-            onClick={fetchActivities}
-            disabled={loading}
+            className="btn btn-primary"
+            onClick={() => setIsModalOpen(true)}
           >
-            Retry
+            Add activity
           </button>
-        </div>
-      )}
+        }
+      />
 
-      {/* Activity Summary Dashboard (4 Compact Cards) */}
       <ActivitySummary activities={todayActivities} />
 
-      {/* Activity List Container */}
-      <div className="card shadow-sm border-0 mb-4">
-        <div className="card-body">
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <h5 className="card-title fw-bold mb-0">
-              {viewMode === "today" ? "Today's Activity" : "Past Activities"}
-            </h5>
-            <div className="btn-group">
-              <button
-                type="button"
-                className={`btn btn-sm ${
-                  viewMode === "today" ? "btn-primary" : "btn-outline-secondary"
-                }`}
-                onClick={() => setViewMode("today")}
-              >
-                Today's Activity ({todayActivities.length})
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm ${
-                  viewMode === "past" ? "btn-primary" : "btn-outline-secondary"
-                }`}
-                onClick={() => setViewMode("past")}
-              >
-                Past Activity ({pastCount})
-              </button>
-            </div>
+      <ErrorBanner message={error} onRetry={handleRetry} retrying={loading} />
+
+      <Panel flush>
+        <div className="px-3 pt-1">
+          <div className="dd-tabs" role="tablist" aria-label="Activity views">
+            {tabs.map((tab) => {
+              const isActive = viewMode === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`dd-tab ${isActive ? "is-active" : ""}`}
+                  onClick={() => setViewMode(tab.key)}
+                >
+                  {tab.label}{" "}
+                  <span className="dd-mono small dd-text-muted ms-1">
+                    {tab.count}
+                  </span>
+                </button>
+              );
+            })}
           </div>
-
-          {loading ? (
-            <div className="text-center py-5 text-muted">
-              <div
-                className="spinner-border spinner-border-sm me-2"
-                role="status"
-              />
-              Loading activities...
-            </div>
-          ) : viewMode === "today" ? (
-            todayActivities.length === 0 ? (
-              <p className="text-muted text-center py-4 mb-0">
-                No activities logged yet for today. Click &quot;+ Add Activity&quot; above to get started!
-              </p>
-            ) : (
-              <ActivityTable
-                items={todayActivities}
-                onDelete={handleDeleteActivity}
-                processingId={processingId}
-              />
-            )
-          ) : groupedPastActivities.length === 0 ? (
-            <p className="text-muted text-center py-4 mb-0">
-              No past activities logged.
-            </p>
-          ) : (
-            <div className="d-flex flex-column gap-4">
-              {groupedPastActivities.map(([dateLabel, items]) => (
-                <div key={dateLabel}>
-                  <h6 className="fw-bold text-secondary border-bottom pb-2 mb-2">
-                    📅 {dateLabel}
-                  </h6>
-                  <ActivityTable
-                    items={items}
-                    onDelete={handleDeleteActivity}
-                    processingId={processingId}
-                  />
-                </div>
-              ))}
-            </div>
-          )}
         </div>
-      </div>
 
-      {/* Add Activity Modal */}
+        {loading ? (
+          <div className="dd-loading">
+            <span
+              className="spinner-border spinner-border-sm"
+              role="status"
+              aria-hidden="true"
+            />
+            Loading activities...
+          </div>
+        ) : viewMode === "today" ? (
+          todayActivities.length === 0 ? (
+            <EmptyState
+              title="No activities logged today"
+              description="Log a study or practice session to track your time and streak."
+              actionLabel="Add activity"
+              actionVariant="primary"
+              onAction={() => setIsModalOpen(true)}
+            />
+          ) : (
+            <ActivityTable
+              groups={groupedTodayActivities}
+              onRequestDelete={setActivityToDelete}
+              processingId={processingId}
+            />
+          )
+        ) : groupedPastActivities.length === 0 ? (
+          <EmptyState
+            title="No past activities logged"
+            description="Activities logged on earlier days will appear here grouped by date."
+            actionLabel="View today"
+            onAction={() => setViewMode("today")}
+          />
+        ) : (
+          <ActivityTable
+            groups={groupedPastActivities}
+            onRequestDelete={setActivityToDelete}
+            processingId={processingId}
+          />
+        )}
+      </Panel>
+
       <ActivityForm
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         onAddActivity={handleAddActivity}
         submitting={submitting}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(activityToDelete)}
+        title="Delete activity"
+        message={
+          activityToDelete
+            ? `Delete "${activityToDelete.title}"? This action cannot be undone.`
+            : ""
+        }
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (processingId === null) setActivityToDelete(null);
+        }}
+        loading={Boolean(
+          activityToDelete && processingId === activityToDelete.id
+        )}
       />
     </div>
   );

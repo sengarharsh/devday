@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../../context/useAuth";
+import ErrorBanner from "../../components/ui/ErrorBanner";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -83,19 +84,23 @@ const Register = ({ onSwitchToLogin }) => {
   return (
     <form onSubmit={handleSubmit} noValidate>
       {authMessage && (
-        <div className="alert alert-warning py-2 small mb-3" role="alert">
-          {authMessage}
-        </div>
+        <ErrorBanner
+          message={authMessage}
+          variant="notice"
+          className="mb-3"
+        />
       )}
 
       {error && (
-        <div className="alert alert-danger py-2 small mb-3" role="alert">
-          {error}
-        </div>
+        <ErrorBanner
+          message={error}
+          variant="danger"
+          className="mb-3"
+        />
       )}
 
       <div className="mb-3">
-        <label htmlFor="registerUserName" className="form-label fw-semibold small">
+        <label htmlFor="registerUserName" className="form-label">
           Username
         </label>
         <input
@@ -107,15 +112,21 @@ const Register = ({ onSwitchToLogin }) => {
           onChange={handleFieldChange("userName", setUserName)}
           disabled={submitting}
           autoComplete="name"
+          aria-invalid={Boolean(fieldErrors.userName)}
+          aria-describedby={
+            fieldErrors.userName ? "registerUserNameError" : undefined
+          }
           autoFocus
         />
         {fieldErrors.userName && (
-          <div className="invalid-feedback">{fieldErrors.userName}</div>
+          <div id="registerUserNameError" className="invalid-feedback">
+            {fieldErrors.userName}
+          </div>
         )}
       </div>
 
       <div className="mb-3">
-        <label htmlFor="registerEmail" className="form-label fw-semibold small">
+        <label htmlFor="registerEmail" className="form-label">
           Email
         </label>
         <input
@@ -127,34 +138,46 @@ const Register = ({ onSwitchToLogin }) => {
           onChange={handleFieldChange("email", setEmail)}
           disabled={submitting}
           autoComplete="email"
+          aria-invalid={Boolean(fieldErrors.email)}
+          aria-describedby={
+            fieldErrors.email ? "registerEmailError" : undefined
+          }
         />
         {fieldErrors.email && (
-          <div className="invalid-feedback">{fieldErrors.email}</div>
+          <div id="registerEmailError" className="invalid-feedback">
+            {fieldErrors.email}
+          </div>
         )}
       </div>
 
-      <div className="mb-3">
-        <label htmlFor="registerPassword" className="form-label fw-semibold small">
+      <div className="mb-4">
+        <label htmlFor="registerPassword" className="form-label">
           Password
         </label>
         <input
           id="registerPassword"
           type="password"
           className={`form-control ${fieldErrors.password ? "is-invalid" : ""}`}
-          placeholder="6–72 characters"
+          placeholder="6 to 72 characters"
           value={password}
           onChange={handleFieldChange("password", setPassword)}
           disabled={submitting}
           autoComplete="new-password"
+          aria-invalid={Boolean(fieldErrors.password)}
+          aria-describedby={
+            fieldErrors.password ? "registerPasswordError" : undefined
+          }
         />
         {fieldErrors.password && (
-          <div className="invalid-feedback">{fieldErrors.password}</div>
+          <div id="registerPasswordError" className="invalid-feedback">
+            {fieldErrors.password}
+          </div>
         )}
       </div>
 
       <button
         type="submit"
-        className="btn btn-primary w-100 fw-medium"
+        className="btn btn-primary w-100"
         disabled={submitting}
       >
         {submitting ? (
@@ -167,15 +190,15 @@ const Register = ({ onSwitchToLogin }) => {
             Creating account...
           </>
         ) : (
-          "Create Account"
+          "Create account"
         )}
       </button>
 
-      <div className="text-center mt-3 small text-muted">
+      <div className="text-center mt-4 small dd-text-muted">
         Already have an account?{" "}
         <button
           type="button"
-          className="btn btn-link btn-sm p-0 align-baseline text-decoration-none fw-semibold"
+          className="dd-inline-link"
           onClick={onSwitchToLogin}
           disabled={submitting}
         >

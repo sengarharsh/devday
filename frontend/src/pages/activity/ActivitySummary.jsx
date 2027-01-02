@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import StatLine from "../../components/ui/StatLine";
 
 const formatMinutes = (minutes) => {
   if (!minutes && minutes !== 0) return "0 mins";
@@ -38,50 +39,31 @@ const ActivitySummary = ({ activities = [] }) => {
     };
   }, [activities]);
 
-  const cards = [
-    {
-      id: "total-time",
-      title: "Total Learning Time",
-      value: formatMinutes(totalMinutes),
-      color: "primary",
-    },
-    {
-      id: "activities-count",
-      title: "Activities Logged",
-      value: activities.length,
-      color: "success",
-    },
-    {
-      id: "dsa-time",
-      title: "DSA Time",
-      value: formatMinutes(dsaMinutes),
-      color: "info",
-    },
-    {
-      id: "top-category",
-      title: "Most Active Category",
-      value: mostActiveCategory,
-      color: "warning text-dark",
-    },
-  ];
-
   return (
-    <div className="row g-3 mb-4">
-      {cards.map((card) => (
-        <div key={card.id} className="col-12 col-sm-6 col-md-3">
-          <div className="card shadow-sm border-0 h-100">
-            <div className="card-body">
-              <h6 className="card-subtitle text-secondary mb-2 small text-uppercase fw-semibold">
-                {card.title}
-              </h6>
-              <h4 className={`card-title fw-bold mb-0 text-${card.color}`}>
-                {card.value}
-              </h4>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
+    <StatLine
+      items={[
+        {
+          id: "total-time",
+          label: "Total Time Today",
+          value: formatMinutes(totalMinutes),
+        },
+        {
+          id: "activities-count",
+          label: "Activities Logged",
+          value: activities.length,
+        },
+        {
+          id: "dsa-time",
+          label: "DSA Time",
+          value: formatMinutes(dsaMinutes),
+        },
+        {
+          id: "top-category",
+          label: "Top Category",
+          value: mostActiveCategory,
+        },
+      ]}
+    />
   );
 };
 

@@ -5,9 +5,9 @@ export const TASK_STATUS = {
 };
 
 export const TASK_STATUS_OPTIONS = [
-  { value: TASK_STATUS.PENDING, label: "Pending", badgeClass: "bg-warning text-dark" },
-  { value: TASK_STATUS.IN_PROGRESS, label: "In Progress", badgeClass: "bg-info text-dark" },
-  { value: TASK_STATUS.COMPLETED, label: "Completed", badgeClass: "bg-success" },
+  { value: TASK_STATUS.PENDING, label: "Pending", badgeClass: "dd-badge dd-badge-neutral" },
+  { value: TASK_STATUS.IN_PROGRESS, label: "In Progress", badgeClass: "dd-badge dd-badge-notice" },
+  { value: TASK_STATUS.COMPLETED, label: "Completed", badgeClass: "dd-badge dd-badge-accent" },
 ];
 
 export const getTaskStatusMeta = (status) => {
@@ -28,22 +28,22 @@ export const DSA_STATUS_OPTIONS = [
   {
     value: DSA_STATUS.NEW,
     label: "New",
-    badgeClass: "bg-secondary-subtle text-secondary-emphasis",
+    badgeClass: "dd-badge dd-badge-neutral",
   },
   {
     value: DSA_STATUS.IN_PROGRESS,
     label: "In Progress",
-    badgeClass: "bg-info text-dark",
+    badgeClass: "dd-badge dd-badge-outline",
   },
   {
     value: DSA_STATUS.SOLVED_WITH_HINT,
     label: "Solved with Hint",
-    badgeClass: "bg-warning text-dark",
+    badgeClass: "dd-badge dd-badge-notice",
   },
   {
     value: DSA_STATUS.SOLVED,
     label: "Solved",
-    badgeClass: "bg-success",
+    badgeClass: "dd-badge dd-badge-accent",
   },
 ];
 
@@ -56,4 +56,17 @@ export const getDSAStatusMeta = (status) => {
 
 export const isDSASolvedStatus = (status) => {
   return status === DSA_STATUS.SOLVED || status === DSA_STATUS.SOLVED_WITH_HINT;
+};
+
+export const getDifficultyBadgeClass = (difficulty) => {
+  const key = difficulty?.toLowerCase();
+  if (key === "easy") return "dd-badge dd-badge-accent";
+  if (key === "medium") return "dd-badge dd-badge-notice";
+  if (key === "hard") return "dd-badge dd-badge-danger";
+  return "dd-badge dd-badge-neutral";
+};
+
+export const formatDifficultyLabel = (difficulty) => {
+  if (!difficulty) return "";
+  return difficulty.charAt(0).toUpperCase() + difficulty.slice(1).toLowerCase();
 };

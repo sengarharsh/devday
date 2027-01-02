@@ -16,9 +16,10 @@ People preparing for interviews solve many problems but cannot reproduce them we
 - **DSA:** create, edit, delete, status (`NEW`, `IN_PROGRESS`, `SOLVED_WITH_HINT`, `SOLVED`) and bookmark toggles, search and filters. Title and problem statement are required in the UI.
 - **Tasks:** create, status (`PENDING`, `IN_PROGRESS`, `COMPLETED`) with server-managed `completedAt`, delete, history.
 - **Activity:** create, delete, daily summaries, streak.
-- **Brain Dump:** create, list, delete.
-- **Placeholders:** DSA Coach returns a fixed reply. "Resets daily" on tasks is not implemented.
-- **Authentication (backend + frontend implemented):** `POST /api/auth/register` and `POST /api/auth/login` with BCrypt hashing, transactional duplicate-email handling, HS256 JWT issuing and validation (signature, `exp`/`nbf`, `iss=devday-backend`, and positive `userId`), enforced auth on all non-auth `/api/**` routes and non-health `/actuator/**` endpoints, validated request/response DTOs with `user_id` ownership isolation, defense-in-depth `@JsonIgnore`/Lombok excludes, and unified JSON error responses (`GlobalExceptionHandler`). Frontend adds `AuthProvider`/`useAuth`, `localStorage`-backed JWT persistence with expiry checks, `VITE_API_BASE_URL` and Bearer/`401` interceptors in `customAxios.js`, Login/Register screens, authenticated workspace gating, and Navbar user info with logout. Automated test/lint/build verification in this environment is still pending.
+- **Brain Dump:** create, list, delete. Stays in navigation.
+- **Placeholders:** DSA Coach returns a fixed placeholder reply and is labelled as not connected.
+- **UI & confirmations:** Redesigned around `docs/DESIGN.md` with shared primitives, accessible forms, responsive drawer navigation, Navbar date/Quick Add/profile dropdowns, delete confirmations, and a balanced Dashboard (four metric cards, `Today's Focus`, and tabbed `Learning Overview`).
+- **Authentication (backend + frontend implemented):** `POST /api/auth/register` and `POST /api/auth/login` with BCrypt hashing, transactional duplicate-email handling, HS256 JWT issuing and validation (signature, `exp`/`nbf`, `iss=devday-backend`, and positive `userId`), enforced auth on all non-auth `/api/**` routes and non-health `/actuator/**` endpoints, validated request/response DTOs with `user_id` ownership isolation, defense-in-depth `@JsonIgnore`/Lombok excludes, and unified JSON error responses (`GlobalExceptionHandler`). Frontend uses `AuthProvider`/`useAuth`, `localStorage`-backed JWT persistence with expiry checks, `VITE_API_BASE_URL` and Bearer/`401` interceptors in `customAxios.js`, Login/Register screens, authenticated workspace gating, and Navbar user info with logout. Automated test/lint/build verification in this environment is still pending.
 
 ## Phase 1: Revision Loop (weeks 1–2)
 
@@ -54,7 +55,7 @@ The new date counts from the day of the attempt. `SOLVED` and `SOLVED_WITH_HELP`
 - Existing questions and data are unchanged. They enter the schedule on their first attempt.
 - Deleting a question removes its attempts, after a confirmation.
 
-Also in this phase: make problem statement optional, so adding a question is quick, and remove Brain Dump from navigation (keep its data).
+Also in this phase: make problem statement optional, so adding a question is quick. Brain Dump stays in navigation.
 
 ## Phase 2: Ready for Others (weeks 3–4)
 
@@ -63,7 +64,7 @@ Auth and ownership work has started in the backend ahead of Phase 1 (the revisio
 - Login, with every record owned by one user. Existing data goes to the owner's account. *(Backend, Supabase ownership migration, and frontend login/register/logout flow are implemented.)*
 - A user can never read or change another user's data, proven by tests. *(Backend enforces JWT auth and `userId` scoping with DTOs and `404` on unowned records; unit tests are added, but test execution and MockMvc security integration tests remain.)*
 - Input validation and one consistent error format. *(Implemented in backend via request DTOs, `@Valid`, and `GlobalExceptionHandler` returning `ApiErrorResponse`.)*
-- Secrets in environment variables, CORS limited to the frontend's address, SQL logging off. *(Owner is moving DB credentials and `JWT_SECRET` to environment variables; CORS currently allows `localhost:5173`/`3000`; `spring.jpa.show-sql` still needs to be turned off for deployment.)*
+- Secrets in environment variables, CORS limited to the frontend's address, SQL logging off. *(`spring.jpa.show-sql=false` and `spring.jpa.hibernate.ddl-auto=validate` are configured; plaintext DB password and fallback JWT secret still exist in `application.properties` and must move to env vars without defaults; CORS currently hardcodes `localhost:5173`/`3000`.)*
 - Deployed with database backups. *(Not implemented.)*
 
 ## Phase 3: Trial (weeks 5–6)

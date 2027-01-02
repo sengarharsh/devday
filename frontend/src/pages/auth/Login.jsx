@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../../context/useAuth";
+import ErrorBanner from "../../components/ui/ErrorBanner";
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -77,19 +78,23 @@ const Login = ({ onSwitchToRegister }) => {
   return (
     <form onSubmit={handleSubmit} noValidate>
       {authMessage && (
-        <div className="alert alert-warning py-2 small mb-3" role="alert">
-          {authMessage}
-        </div>
+        <ErrorBanner
+          message={authMessage}
+          variant="notice"
+          className="mb-3"
+        />
       )}
 
       {error && (
-        <div className="alert alert-danger py-2 small mb-3" role="alert">
-          {error}
-        </div>
+        <ErrorBanner
+          message={error}
+          variant="danger"
+          className="mb-3"
+        />
       )}
 
       <div className="mb-3">
-        <label htmlFor="loginEmail" className="form-label fw-semibold small">
+        <label htmlFor="loginEmail" className="form-label">
           Email
         </label>
         <input
@@ -101,15 +106,19 @@ const Login = ({ onSwitchToRegister }) => {
           onChange={handleEmailChange}
           disabled={submitting}
           autoComplete="email"
+          aria-invalid={Boolean(fieldErrors.email)}
+          aria-describedby={fieldErrors.email ? "loginEmailError" : undefined}
           autoFocus
         />
         {fieldErrors.email && (
-          <div className="invalid-feedback">{fieldErrors.email}</div>
+          <div id="loginEmailError" className="invalid-feedback">
+            {fieldErrors.email}
+          </div>
         )}
       </div>
 
-      <div className="mb-3">
-        <label htmlFor="loginPassword" className="form-label fw-semibold small">
+      <div className="mb-4">
+        <label htmlFor="loginPassword" className="form-label">
           Password
         </label>
         <input
@@ -121,15 +130,21 @@ const Login = ({ onSwitchToRegister }) => {
           onChange={handlePasswordChange}
           disabled={submitting}
           autoComplete="current-password"
+          aria-invalid={Boolean(fieldErrors.password)}
+          aria-describedby={
+            fieldErrors.password ? "loginPasswordError" : undefined
+          }
         />
         {fieldErrors.password && (
-          <div className="invalid-feedback">{fieldErrors.password}</div>
+          <div id="loginPasswordError" className="invalid-feedback">
+            {fieldErrors.password}
+          </div>
         )}
       </div>
 
       <button
         type="submit"
-        className="btn btn-primary w-100 fw-medium"
+        className="btn btn-primary w-100"
         disabled={submitting}
       >
         {submitting ? (
@@ -142,15 +157,15 @@ const Login = ({ onSwitchToRegister }) => {
             Signing in...
           </>
         ) : (
-          "Sign In"
+          "Sign in"
         )}
       </button>
 
-      <div className="text-center mt-3 small text-muted">
-        Don&apos;t have an account?{" "}
+      <div className="text-center mt-4 small dd-text-muted">
+        New to DevDay?{" "}
         <button
           type="button"
-          className="btn btn-link btn-sm p-0 align-baseline text-decoration-none fw-semibold"
+          className="dd-inline-link"
           onClick={onSwitchToRegister}
           disabled={submitting}
         >

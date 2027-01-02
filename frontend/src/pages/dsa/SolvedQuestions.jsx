@@ -4,46 +4,76 @@ import {
   updateDSAQuestionStatus,
   deleteDSAQuestion,
 } from "../../api/api";
+import Panel from "../../components/ui/Panel";
+import ErrorBanner from "../../components/ui/ErrorBanner";
+import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import QuestionFilterBar from "./QuestionFilterBar";
 import QuestionList from "./QuestionList";
 import AddQuestionModal from "./AddQuestionModal";
-import { isDSASolvedStatus } from "../../utils/statusHelpers";
+import { DSA_STATUS, isDSASolvedStatus } from "../../utils/statusHelpers";
 
-const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
+const SOLVED_STATUS_FILTER_OPTIONS = [
+  { value: "all", label: "All solved" },
+  { value: DSA_STATUS.SOLVED, label: "Solved" },
+  { value: DSA_STATUS.SOLVED_WITH_HINT, label: "Solved with Hint" },
+];
+
+const SolvedQuestions = ({
+  onSelectQuestionForCoach,
+  onQuestionsChange,
+  onSwitchTab,
+  refreshTrigger = 0,
+}) => {
   const [questions, setQuestions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [processingId, setProcessingId] = useState(null);
 
-  // Filters
   const [searchQuery, setSearchQuery] = useState("");
   const [filterDifficulty, setFilterDifficulty] = useState("all");
   const [filterTopic, setFilterTopic] = useState("all");
+  const [filterStatus, setFilterStatus] = useState("all");
 
-  // Edit Modal
   const [editingQuestion, setEditingQuestion] = useState(null);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-
-  const fetchSolvedQuestions = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      const data = await getSolvedDSAQuestions();
-      const solved = (data || []).filter((q) => isDSASolvedStatus(q.status));
-      setQuestions(solved);
-    } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          err.message ||
-          "Failed to load solved questions from server."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
+  const [questionToDelete, setQuestionToDelete] = useState(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
-    fetchSolvedQuestions();
-  }, []);
+    let cancelled = false;
+
+    const fetchSolved = async () => {
+      try {
+        const data = await getSolvedDSAQuestions();
+        if (cancelled) return;
+        const solved = (data || []).filter((q) => isDSASolvedStatus(q.status));
+        setQuestions(solved);
+        setError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setError(
+          err.response?.data?.message ||
+            err.message ||
+            "Failed to load solved questions from server."
+        );
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    };
+
+    fetchSolved();
+    return () => {
+      cancelled = true;
+    };
+  }, [refreshTrigger, retryCount]);
+
+  const handleRetry = () => {
+    setLoading(true);
+    setError(null);
+    setRetryCount((prev) => prev + 1);
+  };
 
   const handleStatusChange = async (id, nextStatus) => {
     const question = questions.find((q) => q.id === id);
@@ -56,7 +86,6 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
         status: nextStatus,
       });
 
-      // If moved back to an unsolved status, remove from Solved view
       if (!isDSASolvedStatus(updatedQuestion.status)) {
         setQuestions((prev) => prev.filter((q) => q.id !== id));
       } else {
@@ -83,9 +112,8 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
     try {
       setProcessingId(id);
       setError(null);
-      const nextBookmarked = !question.bookmarked;
       const updatedQuestion = await updateDSAQuestionStatus(id, {
-        bookmarked: nextBookmarked,
+        bookmarked: !question.bookmarked,
       });
 
       setQuestions((prev) =>
@@ -103,19 +131,23 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
     }
   };
 
-  const handleDelete = async (id) => {
+  const handleConfirmDelete = async () => {
+    if (!questionToDelete) return;
+    const id = questionToDelete.id;
     try {
       setProcessingId(id);
       setError(null);
       await deleteDSAQuestion(id);
       setQuestions((prev) => prev.filter((q) => q.id !== id));
       if (onQuestionsChange) onQuestionsChange();
+      setQuestionToDelete(null);
     } catch (err) {
       setError(
         err.response?.data?.message ||
           err.message ||
           "Failed to delete question."
       );
+      setQuestionToDelete(null);
     } finally {
       setProcessingId(null);
     }
@@ -139,7 +171,6 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
     setIsEditModalOpen(false);
   };
 
-  // Unique Topics among solved questions
   const uniqueTopics = useMemo(() => {
     const set = new Set();
     questions.forEach((q) => {
@@ -148,7 +179,6 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
     return Array.from(set).sort();
   }, [questions]);
 
-  // Filtered Questions
   const filteredQuestions = useMemo(() => {
     return questions.filter((q) => {
       const query = searchQuery.trim().toLowerCase();
@@ -158,7 +188,7 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
         q.topic?.toLowerCase().includes(query) ||
         q.problemStatement?.toLowerCase().includes(query) ||
         q.notes?.toLowerCase().includes(query) ||
-        (q.questionNumber && String(q.questionNumber).includes(query));
+        (q.questionNumber != null && String(q.questionNumber).includes(query));
 
       const matchesDifficulty =
         filterDifficulty === "all" ||
@@ -168,142 +198,138 @@ const SolvedQuestions = ({ onSelectQuestionForCoach, onQuestionsChange }) => {
         filterTopic === "all" ||
         q.topic?.toLowerCase() === filterTopic.toLowerCase();
 
-      return matchesSearch && matchesDifficulty && matchesTopic;
+      const matchesStatus =
+        filterStatus === "all" || q.status === filterStatus;
+
+      return (
+        matchesSearch && matchesDifficulty && matchesTopic && matchesStatus
+      );
     });
-  }, [questions, searchQuery, filterDifficulty, filterTopic]);
+  }, [questions, searchQuery, filterDifficulty, filterTopic, filterStatus]);
 
   const hasActiveFilters =
     searchQuery.trim() !== "" ||
     filterDifficulty !== "all" ||
-    filterTopic !== "all";
+    filterTopic !== "all" ||
+    filterStatus !== "all";
 
   const handleResetFilters = () => {
     setSearchQuery("");
     setFilterDifficulty("all");
     setFilterTopic("all");
+    setFilterStatus("all");
   };
 
   return (
-    <div className="card shadow-sm border-0">
-      <div className="card-body p-3 p-md-4">
-        {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
-          <div>
-            <h5 className="card-title fw-bold mb-0">Solved Questions</h5>
-            <small className="text-muted">
-              Review completed problems and revise problem statements.
-            </small>
-          </div>
-          <span className="badge bg-success py-1 px-2">
-            {filteredQuestions.length} of {questions.length} Solved
+    <>
+      <Panel
+        title="Solved Questions"
+        subtitle="Review completed problems and revisit problem statements."
+        meta={
+          <span className="dd-mono small dd-text-muted">
+            {filteredQuestions.length} of {questions.length}
           </span>
-        </div>
+        }
+        flush
+      >
+        <QuestionFilterBar
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          filterTopic={filterTopic}
+          onTopicChange={setFilterTopic}
+          uniqueTopics={uniqueTopics}
+          filterDifficulty={filterDifficulty}
+          onDifficultyChange={setFilterDifficulty}
+          filterStatus={filterStatus}
+          onStatusChange={setFilterStatus}
+          statusOptions={SOLVED_STATUS_FILTER_OPTIONS}
+          hasActiveFilters={hasActiveFilters}
+          onResetFilters={handleResetFilters}
+        />
 
-        {/* Filter Bar */}
-        <div className="row g-2 mb-3">
-          <div className="col-12 col-md-5">
-            <input
-              type="text"
-              className="form-control form-control-sm"
-              placeholder="Search solved questions..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-            />
-          </div>
-          <div className="col-6 col-md-3">
-            <select
-              className="form-select form-select-sm"
-              value={filterTopic}
-              onChange={(e) => setFilterTopic(e.target.value)}
-            >
-              <option value="all">All Topics</option>
-              {uniqueTopics.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="col-6 col-md-3">
-            <select
-              className="form-select form-select-sm"
-              value={filterDifficulty}
-              onChange={(e) => setFilterDifficulty(e.target.value)}
-            >
-              <option value="all">All Difficulties</option>
-              <option value="easy">Easy</option>
-              <option value="medium">Medium</option>
-              <option value="hard">Hard</option>
-            </select>
-          </div>
-          <div className="col-12 col-md-1">
-            <button
-              type="button"
-              className="btn btn-outline-secondary btn-sm w-100"
-              onClick={handleResetFilters}
-              disabled={!hasActiveFilters}
-            >
-              Reset
-            </button>
-          </div>
-        </div>
-
-        {/* Error Alert with Retry */}
         {error && (
-          <div
-            className="alert alert-danger alert-dismissible fade show d-flex justify-content-between align-items-center mb-3"
-            role="alert"
-          >
-            <span>{error}</span>
-            <button
-              type="button"
-              className="btn btn-sm btn-outline-danger ms-3"
-              onClick={fetchSolvedQuestions}
-              disabled={loading}
-            >
-              Retry
-            </button>
+          <div className="px-4 pt-3">
+            <ErrorBanner
+              message={error}
+              onRetry={handleRetry}
+              retrying={loading}
+            />
           </div>
         )}
 
-        {/* Loading Indicator */}
         {loading ? (
-          <div className="text-center py-5 text-muted">
-            <div
-              className="spinner-border spinner-border-sm me-2"
+          <div className="dd-loading">
+            <span
+              className="spinner-border spinner-border-sm"
               role="status"
-            ></div>
+              aria-hidden="true"
+            />
             Loading solved questions...
           </div>
         ) : (
           <QuestionList
             questions={filteredQuestions}
-            emptyMessage={
+            emptyTitle={
               questions.length === 0
-                ? "No solved questions yet. Keep practicing! 💪"
-                : "No solved questions match your filter criteria."
+                ? "No solved questions yet"
+                : "No matching solved questions"
+            }
+            emptyDescription={
+              questions.length === 0
+                ? "Mark a question as Solved or Solved with Hint in the Question List."
+                : "Try adjusting or resetting your filters."
+            }
+            emptyActionLabel={
+              questions.length === 0
+                ? onSwitchTab
+                  ? "Open Question List"
+                  : undefined
+                : "Reset filters"
+            }
+            onEmptyAction={
+              questions.length === 0
+                ? onSwitchTab
+                  ? () => onSwitchTab("questions")
+                  : undefined
+                : handleResetFilters
             }
             onStatusChange={handleStatusChange}
             onToggleBookmark={handleToggleBookmark}
             onEdit={handleOpenEdit}
-            onDelete={handleDelete}
+            onRequestDelete={setQuestionToDelete}
             onSelectForCoach={onSelectQuestionForCoach}
             processingId={processingId}
           />
         )}
+      </Panel>
 
-        {/* Edit Modal */}
-        <AddQuestionModal
-          isOpen={isEditModalOpen}
-          onClose={() => {
-            setIsEditModalOpen(false);
-            setEditingQuestion(null);
-          }}
-          onSave={handleSaveEdited}
-          editingQuestion={editingQuestion}
-        />
-      </div>
-    </div>
+      <AddQuestionModal
+        isOpen={isEditModalOpen}
+        onClose={() => {
+          setIsEditModalOpen(false);
+          setEditingQuestion(null);
+        }}
+        onSave={handleSaveEdited}
+        editingQuestion={editingQuestion}
+      />
+
+      <ConfirmDialog
+        isOpen={Boolean(questionToDelete)}
+        title="Delete question"
+        message={
+          questionToDelete
+            ? `Delete "${questionToDelete.title}"? This action cannot be undone.`
+            : ""
+        }
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (processingId === null) setQuestionToDelete(null);
+        }}
+        loading={Boolean(
+          questionToDelete && processingId === questionToDelete.id
+        )}
+      />
+    </>
   );
 };
 

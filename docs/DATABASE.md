@@ -1,6 +1,6 @@
 # Database
 
-Supabase PostgreSQL, schema `public`. No migration tool (e.g., Flyway) or SQL migration scripts exist in the repository. `spring.jpa.hibernate.ddl-auto=update` is still configured.
+Supabase PostgreSQL, schema `public`. No migration tool (e.g., Flyway) or SQL migration scripts exist in the repository. `spring.jpa.hibernate.ddl-auto=validate` and `spring.jpa.show-sql=false` are configured.
 
 ## Current Schema (ownership migration applied and verified)
 
@@ -43,8 +43,8 @@ CREATE INDEX idx_dsa_next_review_on ON public.dsa (next_review_on);
 ## Safe Change Process
 
 1. Back up the database.
-2. Set `spring.jpa.hibernate.ddl-auto=validate`.
+2. Keep `spring.jpa.hibernate.ddl-auto=validate` (already configured).
 3. Add a migration tool (Flyway is the suggestion) and baseline the current schema.
 4. Test the migration on a copy, then apply it.
 
-Phase 2's `app_users` table, `user_id` columns, foreign keys, `NOT NULL` constraints, and indexes have been applied and verified manually. Next DB hardening step: back up, switch `ddl-auto` to `validate`, and baseline a migration tool (e.g., Flyway) before adding Phase 1 tables.
+Phase 2's `app_users` table, `user_id` columns, foreign keys, `NOT NULL` constraints, and indexes have been applied and verified manually, and `ddl-auto=validate` is already set. Next DB hardening step: back up and baseline a migration tool (e.g., Flyway) before adding Phase 1 tables.

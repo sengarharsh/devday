@@ -3,215 +3,255 @@ import {
   DSA_STATUS,
   DSA_STATUS_OPTIONS,
   getDSAStatusMeta,
+  getDifficultyBadgeClass,
+  formatDifficultyLabel,
   isDSASolvedStatus,
 } from "../../utils/statusHelpers";
+import ListRow from "../../components/ui/ListRow";
+import EmptyState from "../../components/ui/EmptyState";
 
 const QuestionList = ({
   questions = [],
-  emptyMessage = "No questions found.",
+  emptyTitle = "No questions found",
+  emptyDescription = "Add a question to start tracking your practice.",
+  emptyActionLabel,
+  onEmptyAction,
+  emptyActionVariant = "outline-secondary",
   onStatusChange,
   onToggleBookmark,
   onEdit,
-  onDelete,
+  onRequestDelete,
   onSelectForCoach,
   processingId,
 }) => {
   const [expandedId, setExpandedId] = useState(null);
 
   if (questions.length === 0) {
-    return <div className="text-center py-5 text-muted">{emptyMessage}</div>;
+    return (
+      <EmptyState
+        title={emptyTitle}
+        description={emptyDescription}
+        actionLabel={emptyActionLabel}
+        onAction={onEmptyAction}
+        actionVariant={emptyActionVariant}
+      />
+    );
   }
-
-  const difficultyBadge = (difficulty) => {
-    const colors = {
-      easy: "bg-success",
-      medium: "bg-warning text-dark",
-      hard: "bg-danger",
-    };
-    return colors[difficulty?.toLowerCase()] || "bg-secondary";
-  };
 
   const toggleExpand = (id) => {
     setExpandedId((prev) => (prev === id ? null : id));
   };
 
   return (
-    <div className="d-flex flex-column gap-2">
+    <div>
       {questions.map((q) => {
         const isProcessing = processingId === q.id;
         const isExpanded = expandedId === q.id;
         const statusValue = q.status || DSA_STATUS.NEW;
         const statusMeta = getDSAStatusMeta(statusValue);
         const isSolved = isDSASolvedStatus(statusValue);
+        const detailsId = `question-details-${q.id}`;
 
         return (
-          <div
-            key={q.id}
-            className={`rounded border transition-all ${
-              isSolved ? "bg-light" : "bg-white"
-            } ${isExpanded ? "shadow-sm border-primary" : ""}`}
-          >
-            {/* Main Question Row */}
-            <div className="d-flex justify-content-between align-items-center p-3 gap-2 flex-wrap">
-              <div className="d-flex align-items-center gap-3 flex-grow-1 overflow-hidden me-2">
-                <div
-                  className="overflow-hidden"
-                  style={{ cursor: "pointer" }}
-                  onClick={() => toggleExpand(q.id)}
-                  role="button"
-                  title="Click to view details & problem statement"
-                >
-                  <div className="d-flex align-items-center gap-2 flex-wrap">
+          <ListRow key={q.id} muted={isSolved && !isExpanded} className="p-0">
+            <div className="px-4 py-3">
+              <div className="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+                {/* Question summary & expand toggle */}
+                <div className="min-w-0 flex-grow-1">
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 text-start text-decoration-none d-inline-flex align-items-baseline gap-2 flex-wrap"
+                    style={{ color: "var(--dd-text)" }}
+                    onClick={() => toggleExpand(q.id)}
+                    aria-expanded={isExpanded}
+                    aria-controls={detailsId}
+                  >
                     <span
-                      className={`fw-semibold mb-0 ${
-                        isSolved ? "text-muted" : "text-dark"
-                      }`}
+                      className={
+                        isSolved ? "fw-medium dd-text-muted" : "fw-semibold"
+                      }
+                      style={{ fontSize: "0.9375rem" }}
                     >
-                      {q.questionNumber && (
-                        <span className="text-secondary me-1">
+                      {q.questionNumber != null && (
+                        <span className="dd-mono dd-text-muted me-2">
                           #{q.questionNumber}
                         </span>
                       )}
                       {q.title}
                     </span>
-                    <span
-                      className="text-primary small"
-                      style={{ fontSize: "0.75rem" }}
-                    >
-                      {isExpanded ? "▲ Hide" : "▼ View Problem"}
+                    <span className="small dd-text-accent fw-medium text-nowrap">
+                      {isExpanded ? "Hide details" : "View problem"}
                     </span>
-                  </div>
+                  </button>
 
-                  <div className="mt-1 d-flex gap-2 flex-wrap align-items-center">
-                    <span className={`badge ${statusMeta.badgeClass}`}>
+                  <div className="d-flex align-items-center gap-2 flex-wrap mt-2">
+                    <span className={statusMeta.badgeClass}>
                       {statusMeta.label}
                     </span>
                     {q.topic && (
-                      <span className="badge bg-secondary-subtle text-secondary-emphasis">
+                      <span className="dd-badge dd-badge-neutral">
                         {q.topic}
                       </span>
                     )}
                     {q.difficulty && (
-                      <span className={`badge ${difficultyBadge(q.difficulty)}`}>
-                        {q.difficulty.charAt(0).toUpperCase() +
-                          q.difficulty.slice(1)}
+                      <span className={getDifficultyBadgeClass(q.difficulty)}>
+                        {formatDifficultyLabel(q.difficulty)}
                       </span>
                     )}
                     {q.notes && (
-                      <span
-                        className="text-muted small"
-                        style={{ fontSize: "0.78rem" }}
-                      >
-                        📝 Notes
-                      </span>
+                      <span className="small dd-text-muted">Has notes</span>
                     )}
                   </div>
                 </div>
-              </div>
 
-              {/* Action Buttons */}
-              <div className="d-flex align-items-center gap-2 flex-shrink-0">
-                {/* Bookmark Button */}
-                <button
-                  type="button"
-                  className={`btn btn-sm ${
-                    q.bookmarked ? "btn-warning" : "btn-outline-warning"
-                  }`}
-                  onClick={() => onToggleBookmark && onToggleBookmark(q.id)}
-                  disabled={isProcessing}
-                  title={q.bookmarked ? "Remove bookmark" : "Bookmark question"}
-                >
-                  {q.bookmarked ? "★" : "☆"}
-                </button>
-
-                {/* Edit Button */}
-                {onEdit && (
+                {/* Actions */}
+                <div className="d-flex align-items-center gap-2 flex-wrap flex-shrink-0">
                   <button
                     type="button"
-                    className="btn btn-outline-secondary btn-sm"
-                    onClick={() => onEdit(q)}
+                    className="btn btn-sm d-inline-flex align-items-center gap-1"
+                    style={
+                      q.bookmarked
+                        ? {
+                            backgroundColor: "var(--dd-highlight-bg)",
+                            borderColor: "var(--dd-highlight-border)",
+                            color: "var(--dd-text)",
+                          }
+                        : {
+                            backgroundColor: "var(--dd-surface)",
+                            borderColor: "var(--dd-divider)",
+                            color: "var(--dd-muted)",
+                          }
+                    }
+                    onClick={() => onToggleBookmark && onToggleBookmark(q.id)}
                     disabled={isProcessing}
-                    title="Edit question details"
+                    aria-pressed={Boolean(q.bookmarked)}
+                    aria-label={
+                      q.bookmarked
+                        ? `Remove bookmark for ${q.title}`
+                        : `Bookmark ${q.title}`
+                    }
+                    title={q.bookmarked ? "Remove bookmark" : "Bookmark question"}
                   >
-                    Edit
+                    <svg
+                      width="13"
+                      height="13"
+                      viewBox="0 0 16 16"
+                      fill={q.bookmarked ? "currentColor" : "none"}
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M8 1.5l1.95 4 4.4.64-3.18 3.1.75 4.38L8 11.55l-3.92 2.07.75-4.38-3.18-3.1 4.4-.64L8 1.5z"
+                        stroke="currentColor"
+                        strokeWidth="1.3"
+                        strokeLinejoin="round"
+                      />
+                    </svg>
+                    <span>{q.bookmarked ? "Saved" : "Save"}</span>
                   </button>
-                )}
 
-                {/* Status Selector */}
-                <select
-                  className="form-select form-select-sm w-auto"
-                  value={statusValue}
-                  onChange={(e) =>
-                    onStatusChange && onStatusChange(q.id, e.target.value)
-                  }
-                  disabled={isProcessing}
-                  aria-label={`Status for ${q.title}`}
-                >
-                  {DSA_STATUS_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
+                  {onEdit && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-secondary btn-sm"
+                      onClick={() => onEdit(q)}
+                      disabled={isProcessing}
+                    >
+                      Edit
+                    </button>
+                  )}
 
-                {/* Delete Button */}
-                {onDelete && (
-                  <button
-                    type="button"
-                    className="btn btn-outline-danger btn-sm"
-                    onClick={() => onDelete(q.id)}
+                  <label htmlFor={`dsa-status-${q.id}`} className="dd-sr-only">
+                    Status for {q.title}
+                  </label>
+                  <select
+                    id={`dsa-status-${q.id}`}
+                    className="form-select form-select-sm w-auto"
+                    value={statusValue}
+                    onChange={(e) =>
+                      onStatusChange && onStatusChange(q.id, e.target.value)
+                    }
                     disabled={isProcessing}
-                    title="Delete question"
                   >
-                    Delete
-                  </button>
-                )}
+                    {DSA_STATUS_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+
+                  {onRequestDelete && (
+                    <button
+                      type="button"
+                      className="btn btn-outline-danger btn-sm"
+                      onClick={() => onRequestDelete(q)}
+                      disabled={isProcessing}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
-            {/* Expandable Problem Statement & Notes Drawer */}
             {isExpanded && (
-              <div className="border-top p-3 bg-light rounded-bottom">
-                <div className="d-flex justify-content-between align-items-start mb-2">
-                  <h6 className="fw-bold mb-0 text-primary" style={{ fontSize: "0.95rem" }}>
-                    Problem Statement
-                  </h6>
+              <div
+                id={detailsId}
+                className="px-4 py-3 border-top"
+                style={{ backgroundColor: "var(--dd-bg)" }}
+              >
+                <div className="d-flex justify-content-between align-items-center gap-2 flex-wrap mb-2">
+                  <h3
+                    className="fw-semibold mb-0"
+                    style={{ fontSize: "0.875rem" }}
+                  >
+                    Problem statement
+                  </h3>
                   {onSelectForCoach && (
                     <button
                       type="button"
-                      className="btn btn-sm btn-primary d-flex align-items-center gap-1"
+                      className="btn btn-outline-secondary btn-sm"
                       onClick={() => onSelectForCoach(q)}
                     >
-                      Practice in DSA Coach &rarr;
+                      Open in DSA Coach
                     </button>
                   )}
                 </div>
 
                 <div
-                  className="bg-white p-3 rounded border text-secondary mb-3"
+                  className="p-3 rounded border small"
                   style={{
+                    backgroundColor: "var(--dd-surface)",
+                    borderColor: "var(--dd-divider)",
                     whiteSpace: "pre-wrap",
-                    fontSize: "0.9rem",
                     lineHeight: "1.6",
-                    maxHeight: "350px",
+                    maxHeight: "340px",
                     overflowY: "auto",
                   }}
                 >
                   {q.problemStatement || (
-                    <span className="text-muted fst-italic">
+                    <span className="dd-text-muted">
                       No problem statement provided for this question.
                     </span>
                   )}
                 </div>
 
                 {q.notes && (
-                  <div>
-                    <h6 className="fw-bold mb-1 text-secondary" style={{ fontSize: "0.85rem" }}>
-                      📝 Notes / Observations
-                    </h6>
+                  <div className="mt-3">
+                    <h3
+                      className="fw-semibold mb-1"
+                      style={{ fontSize: "0.8125rem" }}
+                    >
+                      Notes
+                    </h3>
                     <div
-                      className="bg-warning-subtle text-dark p-2 px-3 rounded border border-warning-subtle"
-                      style={{ whiteSpace: "pre-wrap", fontSize: "0.85rem" }}
+                      className="p-3 rounded border small"
+                      style={{
+                        backgroundColor: "var(--dd-highlight-bg)",
+                        borderColor: "var(--dd-highlight-border)",
+                        color: "var(--dd-text)",
+                        whiteSpace: "pre-wrap",
+                        lineHeight: "1.55",
+                      }}
                     >
                       {q.notes}
                     </div>
@@ -219,7 +259,7 @@ const QuestionList = ({
                 )}
               </div>
             )}
-          </div>
+          </ListRow>
         );
       })}
     </div>

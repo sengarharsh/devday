@@ -19,12 +19,12 @@ Features that do not strengthen this loop wait.
 |---|---|
 | DSA question tracker | Built (user-scoped, authenticated) |
 | Tasks, Activity log, Dashboard | Built, frozen (user-scoped, authenticated) |
-| Brain Dump | Built, to be removed from navigation (user-scoped, authenticated) |
+| Brain Dump | Built, stays in navigation (user-scoped, authenticated) |
 | Attempt history and "Due Today" | **Planned (next in Phase 1)** |
 | Login and per-user data | **Implemented** (backend + frontend auth + DB ownership complete; automated test execution & deployment hardening remain) |
 | AI coach | Placeholder only, deferred |
 
-Authentication is implemented end-to-end in code, but deployment hardening (env secrets, `ddl-auto=validate`, `show-sql=false`, env-based CORS, backups) and automated test verification remain. Do not deploy publicly until those are complete.
+Authentication is implemented end-to-end in code, and `ddl-auto=validate` / `show-sql=false` are configured. Remaining deployment hardening (move DB credentials and `JWT_SECRET` out of `application.properties` with no fallback default, env-based CORS, backups) and automated test verification must finish before public deployment.
 
 ## Stack
 
@@ -34,6 +34,7 @@ React 19 + Vite · Spring Boot 4.1.1 (Java 21) · Supabase PostgreSQL
 
 - [Requirements](docs/REQUIREMENTS.md): what we are building and how we judge it
 - [Architecture](docs/ARCHITECTURE.md): design and known issues
+- [Design](docs/DESIGN.md): colors, typography, spacing, shared components, and screen rules
 - [API](docs/API.md): current and proposed endpoints
 - [Database](docs/DATABASE.md): current and proposed schema
 - [AGENTS.md](AGENTS.md): rules for changing the code

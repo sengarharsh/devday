@@ -1,138 +1,147 @@
 import { useState } from "react";
 import { TASK_STATUS } from "../../utils/statusHelpers";
+import Modal from "../../components/ui/Modal";
+import ErrorBanner from "../../components/ui/ErrorBanner";
 
 const TaskModal = ({ isOpen, onClose, onTaskCreated, categories = [] }) => {
+  const defaultSkill = categories[0] || "DSA";
   const [title, setTitle] = useState("");
-  const [skill, setSkill] = useState(categories[0] || "React");
+  const [skill, setSkill] = useState(defaultSkill);
   const [dailyTask, setDailyTask] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
+  const [titleError, setTitleError] = useState(null);
 
-  if (!isOpen) return null;
+  const handleClose = () => {
+    if (submitting) return;
+    setError(null);
+    setTitleError(null);
+    onClose();
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (submitting) return;
+
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setTitleError("Task title is required.");
+      return;
+    }
 
     try {
       setSubmitting(true);
       setError(null);
+      setTitleError(null);
       await onTaskCreated({
-        title: title.trim(),
+        title: trimmedTitle,
         skill,
         dailyTask,
         status: TASK_STATUS.PENDING,
       });
-      // Reset & close only after success
       setTitle("");
-      setSkill(categories[0] || "React");
+      setSkill(defaultSkill);
       setDailyTask(false);
       onClose();
     } catch (err) {
-      setError(err?.response?.data?.message || err?.message || "Failed to create task");
+      setError(
+        err?.response?.data?.message || err?.message || "Failed to create task."
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <>
-      <div
-        className="modal fade show d-block"
-        tabIndex="-1"
-        role="dialog"
-        style={{ backgroundColor: "rgba(0,0,0,0.5)", zIndex: 1050 }}
-      >
-        <div className="modal-dialog modal-dialog-centered" role="document">
-          <div className="modal-content shadow border-0">
-            <div className="modal-header border-bottom-0 pb-0">
-              <h5 className="modal-title fw-bold">Add New Task</h5>
-              <button
-                type="button"
-                className="btn-close"
-                aria-label="Close"
-                onClick={onClose}
-                disabled={submitting}
-              ></button>
-            </div>
-            <form onSubmit={handleSubmit}>
-              <div className="modal-body py-3">
-                {error && (
-                  <div className="alert alert-danger py-2 small mb-3" role="alert">
-                    {error}
-                  </div>
-                )}
-                <div className="mb-3">
-                  <label htmlFor="taskTitle" className="form-label fw-semibold small">
-                    Task Title <span className="text-danger">*</span>
-                  </label>
-                  <input
-                    id="taskTitle"
-                    type="text"
-                    className="form-control"
-                    placeholder="e.g., Practice Binary Search Tree..."
-                    value={title}
-                    onChange={(e) => setTitle(e.target.value)}
-                    disabled={submitting}
-                    autoFocus
-                  />
-                </div>
+    <Modal
+      isOpen={isOpen}
+      onClose={handleClose}
+      title="Add task"
+      disabled={submitting}
+    >
+      <form onSubmit={handleSubmit} noValidate>
+        <div className="dd-modal-body">
+          {error && <ErrorBanner message={error} className="mb-3" />}
 
-                <div className="mb-3">
-                  <label htmlFor="taskSkill" className="form-label fw-semibold small">
-                    Category / Skill
-                  </label>
-                  <select
-                    id="taskSkill"
-                    className="form-select"
-                    value={skill}
-                    onChange={(e) => setSkill(e.target.value)}
-                    disabled={submitting}
-                  >
-                    {categories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+          <div className="mb-3">
+            <label htmlFor="taskTitle" className="form-label">
+              Task title <span className="dd-text-danger">*</span>
+            </label>
+            <input
+              id="taskTitle"
+              type="text"
+              className={`form-control ${titleError ? "is-invalid" : ""}`}
+              placeholder="e.g., Practice Binary Search Tree"
+              value={title}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (titleError) setTitleError(null);
+              }}
+              disabled={submitting}
+              aria-invalid={Boolean(titleError)}
+              aria-describedby={titleError ? "taskTitleError" : undefined}
+              autoFocus
+            />
+            {titleError && (
+              <div id="taskTitleError" className="invalid-feedback">
+                {titleError}
+              </div>
+            )}
+          </div>
 
-                <div className="form-check">
-                  <input
-                    type="checkbox"
-                    className="form-check-input"
-                    id="modalDailyTask"
-                    checked={dailyTask}
-                    onChange={(e) => setDailyTask(e.target.checked)}
-                    disabled={submitting}
-                  />
-                  <label className="form-check-label text-muted small" htmlFor="modalDailyTask">
-                    Daily Task <span className="text-secondary">(resets daily)</span>
-                  </label>
-                </div>
-              </div>
-              <div className="modal-footer border-top-0 pt-0">
-                <button
-                  type="button"
-                  className="btn btn-outline-secondary"
-                  onClick={onClose}
-                  disabled={submitting}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="btn btn-primary"
-                  disabled={submitting || !title.trim()}
-                >
-                  {submitting ? "Saving..." : "Add Task"}
-                </button>
-              </div>
-            </form>
+          <div className="mb-3">
+            <label htmlFor="taskSkill" className="form-label">
+              Category
+            </label>
+            <select
+              id="taskSkill"
+              className="form-select"
+              value={skill}
+              onChange={(e) => setSkill(e.target.value)}
+              disabled={submitting}
+            >
+              {categories.map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="form-check">
+            <input
+              type="checkbox"
+              className="form-check-input"
+              id="modalDailyTask"
+              checked={dailyTask}
+              onChange={(e) => setDailyTask(e.target.checked)}
+              disabled={submitting}
+            />
+            <label className="form-check-label small" htmlFor="modalDailyTask">
+              Mark as daily task
+            </label>
           </div>
         </div>
-      </div>
-    </>
+
+        <div className="dd-modal-footer">
+          <button
+            type="button"
+            className="btn btn-outline-secondary"
+            onClick={handleClose}
+            disabled={submitting}
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={submitting}
+          >
+            {submitting ? "Saving..." : "Add task"}
+          </button>
+        </div>
+      </form>
+    </Modal>
   );
 };
 
